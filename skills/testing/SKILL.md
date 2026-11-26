@@ -95,10 +95,12 @@ beforeAll(() => {
   nock.enableNetConnect(/(localhost|127\.0\.0\.1)/);
 });
 
+const TEST_DB = /_test(_\d+)?$/; // myapp_test, or myapp_test_<worker> (Section 2b)
+
 beforeAll(async () => {
   if (!process.env.DB_URI) return;
   const dbName = new URL(process.env.DB_URI).pathname.slice(1);
-  if (process.env.NODE_ENV !== 'test' || !/_test(_\d+)?$/.test(dbName)) {
+  if (process.env.NODE_ENV !== 'test' || !TEST_DB.test(dbName)) {
     throw new Error(`Refusing to run tests against non-test database "${dbName}"`);
   }
   await mongoose.connect(process.env.DB_URI);
@@ -106,12 +108,19 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (mongoose.connection.readyState !== 0) {
-    await mongoose.connection.dropDatabase(); // Safe: guarded to *test* DBs above
+    // Check again on the live connection: afterAll still runs when beforeAll threw, and the app
+    // may have connected on require (e.g. .env.test missing, or another variable than DB_URI).
+    await mongoose.connection.asPromise();
+    if (TEST_DB.test(mongoose.connection.name)) {
+      await mongoose.connection.dropDatabase();
+    }
     await mongoose.disconnect();
   }
   nock.enableNetConnect();
 });
 ```
+
+> **nock and native `fetch`**: nock 14+ intercepts Node's built-in `fetch`; nock 13 and older only intercept `http` / `https`, so `disableNetConnect()` does not stop `fetch` and real requests leak out. If the code uses `fetch`, require nock ≥ 14 (or mock with undici's `MockAgent`).
 
 **pytest equivalent**: install `pytest-socket` and run with `--disable-socket --allow-hosts=127.0.0.1,localhost`; load `.env.test` in `conftest.py` and apply the same "DB name must end with `_test`" guard (plus the per-worker suffix under pytest-xdist) before any drop.
 
