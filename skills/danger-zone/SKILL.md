@@ -9,9 +9,9 @@ This document restricts the AI agent's terminal and system-level behaviors to pr
 
 ---
 
-## 1. Package Management (NPM)
+## 1. Package Management (Any Package Manager)
 
-For any package management operations, the AI **must propose a plan first and wait for explicit user approval** before executing:
+For any package management operation — npm, pnpm, yarn, pip or any other manager — the AI **must propose a plan first and wait for explicit user approval** before executing. The npm commands below are examples; the same applies to `pnpm install` / `add` / `remove` / `update`, `yarn add` / `remove` / `upgrade`, `pip install` / `uninstall`, and one-off runners such as `pnpm dlx`, `yarn dlx`, `pipx run`.
 
 | Prohibited Autonomous Command | Reason |
 |:---|:---|
@@ -19,7 +19,7 @@ For any package management operations, the AI **must propose a plan first and wa
 | `npm ci` | Deletes and reinstalls `node_modules` |
 | `npm uninstall` / `npm un` / `npm remove` / `npm rm` | May break existing system dependencies |
 | `npm update` / `npm up` | May introduce breaking version updates |
-| `npm run build` | Generates build artifacts, impacting deployment |
+| `npm run build` (and other build / release scripts) | Generates build artifacts, impacting deployment — Red zone in `AGENTS.md` |
 | `npx <pkg>` when `<pkg>` is not in the project's dependencies | npx downloads and runs third-party code. Check `package.json` first; `npx` for an installed package (e.g. `npx jest`) needs no approval. |
 
 ---

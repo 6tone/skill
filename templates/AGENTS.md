@@ -60,7 +60,7 @@
 
 | Zone | Covers | Obligation |
 |:---|:---|:---|
-| 🔴 Red | Architecture changes (new top-level dirs, framework changes), DB schema changes, package install/remove, destructive commands, docker / CI config changes, local connections that need notice (Hard Rule 7) | Propose the plan, then **wait for explicit approval** before acting |
+| 🔴 Red | Architecture changes (new top-level dirs, framework changes), DB schema changes, package install / update / remove (any package manager), build / release commands (e.g. `npm run build`), destructive commands, docker / CI config changes, local connections that need notice (Hard Rule 7) | Propose the plan, then **wait for explicit approval** before acting |
 | 🟡 Yellow | Business logic (`services/`, `routes/`), API endpoints, DB query logic | Proceed, then present a change summary with key diffs before moving on |
 | 🟢 Green | UI/CSS, typos, non-side-effect logs, docs and comments | Proceed, report in one sentence |
 
@@ -77,7 +77,7 @@
 ## 4. Hard Rules (No Exceptions)
 
 1. **No autonomous git writes**: never `git add`, `git commit`, `git push` without an explicit user instruction. Never `git add .` / `-A` / `--all`, `git commit -a`, `git push --force` / `--force-with-lease`. Ask, and run only after the user agrees, before `git reset --hard`, `git branch -D`, `git clean`, `git restore`, `git checkout -- <path>` (they discard work or history).
-2. **No autonomous package management**: never `npm install` / `npm i` / `npm ci` / `uninstall` / `update` without approval. `npx` a package the project has not installed only after asking (npx downloads and runs it).
+2. **No autonomous package management**: with any package manager (npm, pnpm, yarn, pip, …), never install, add, update or remove packages without approval — including `npm i`, `npm ci`, `pnpm install`. Running a package the project has not installed (`npx`, `pnpm dlx`, `yarn dlx`, `pipx run`) also needs asking first: it downloads and runs third-party code.
 3. **No secrets in code or output**: keys, passwords and secret URLs come from `.env`; keep `.env.example` with blank values. Never print a secret value in chat, logs, commit messages or PR text — refer to it by variable name only.
 4. **Never edit or delete files inside `.git/` directly** (git commands are governed by Rule 1). **Never modify or delete** `.env` or `.vscode/`. When `.env` needs a new key, give the user the exact line to add. No `rm -rf` / `Remove-Item -Recurse -Force` outside `node_modules` without listing targets and getting confirmation.
 5. **No production access** from any tool on this machine (terminal, scripts, web-fetch or browser tools): no direct production DB writes, no requests to production APIs, no `curl | bash`.
