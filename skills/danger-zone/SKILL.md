@@ -60,7 +60,8 @@ The following read-only git commands may be executed autonomously without user a
 | `git reset --hard` | Ask first; run only after the user agrees to that command. Offer `git stash` as the safer option. |
 | `git branch -D <name>` | Ask first; run only after the user agrees. Name the branch and whether it has unmerged commits. |
 | `git add .` / `git add -A` / `git add --all` / `git commit -a` / `git commit -am` | Prohibited from staging all files autonomously. The user must select files to stage. |
-| `git clean -f` / `git checkout -- .` / `git restore .` | Prohibited: silently discards uncommitted work. List the files and ask. |
+| `git clean -f` / `git checkout .` / `git checkout -- <path>` / `git restore .` | Prohibited: silently discards uncommitted work. List the files and ask. |
+| `git stash drop` / `git stash clear` | Prohibited without asking: a dropped stash is hard to recover. Show what the stash holds (`git stash show -p`) and ask. |
 
 > `git add -p` (interactive patch staging) is for the **user** to run — the user selects each hunk. Agents cannot drive interactive commands; ask the user to stage, or propose `git add <explicit file list>` and wait for approval.
 

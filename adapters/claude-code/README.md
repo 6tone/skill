@@ -17,8 +17,8 @@ Rules in `AGENTS.md` are requests; permission rules are enforced by Claude Code 
 
 | List | Covers |
 |:---|:---|
-| `deny` | Force push (flag in any position, `+refspec`), staging everything (`git add .` / `-A` / `--all`, `git commit -a`), reading or editing `.env` files (any folder), remote shells of Hard Rule 8 (`ssh`, `scp`, `sftp`, `rsync`) |
-| `ask` | Other git writes, `git reset --hard` / `git branch -D` / `git clean` / `git restore`, the npm and pnpm install families (incl. `pnpm dlx`) and builds, `rm -rf` / `Remove-Item`, and the network commands of Hard Rule 7 (`curl`, `wget`, `Invoke-WebRequest`, `Invoke-RestMethod`) |
+| `deny` | Force push (flag in any position, `+refspec`), staging everything (`git add .` / `-A` / `--all`, `git commit -a`), reading or editing `.env` files (any folder), editing `.vscode/`, remote shells of Hard Rule 8 (`ssh`, `scp`, `sftp`, `rsync`) |
+| `ask` | Other git writes, `git reset --hard` / `git branch -D` / `git clean` / `git restore` / `git checkout .` / `git stash drop` / `clear`, the npm and pnpm install families (incl. `pnpm dlx`) and builds, `rm -rf` / `Remove-Item`, and the network commands of Hard Rule 7 (`curl`, `wget`, `Invoke-WebRequest`, `Invoke-RestMethod`) |
 | `allow` | WebFetch for big-company documentation domains |
 
 - A rule cannot tell hosts apart: `curl` to a test endpoint still shows the permission prompt.
