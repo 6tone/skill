@@ -1,6 +1,6 @@
 ---
 name: create-pull-request
-description: Generate a structured pull request from staged commits including title, body, and checklist. Use when the user has commits ready to push and wants to open a PR, or when asked to "open a PR", "submit for review", or "push and PR".
+description: Push the current branch and open a GitHub pull request or GitLab merge request with a Commitizen title and structured body, after the user confirms. Use when the user has commits ready and asks to "open a PR", "submit for review", "push and PR" or "開 PR".
 ---
 
 # Create Pull Request — PR Workflow
@@ -12,46 +12,53 @@ description: Generate a structured pull request from staged commits including ti
 **Wait for explicit intent before executing any push or PR command.**
 
 Common trigger expressions:
-- "open a PR", "submit for review", "push and PR", "prepare PR", "create pull request"
-- After a `git commit`, if the user says "push" — treat this as PR intent
+- "open a PR", "submit for review", "push and PR", "prepare PR", "create pull request", "開 PR", "發 MR"
+- After a `git commit`, if the user says "push" — treat this as PR intent and confirm
 
 ---
 
 ## 2. Pre-flight Checks (Run in Order)
 
 ```bash
-# Step 1: Verify you are NOT on main/master
+# Step 1: Current branch — must NOT be the default branch
 git branch --show-current
-# If on main/master → STOP. Ask the user which branch to use.
+# If it is main/master (or the default branch from Step 2) → STOP. Ask which branch to use.
 
-# Step 2: Check for unpushed commits
-git log origin/$(git branch --show-current)..HEAD --oneline
-# If empty → nothing to push. Inform user.
+# Step 2: Default branch of the remote (the PR base)
+git remote set-head origin --auto     # refreshes origin/HEAD (one fetch to the git host)
+git symbolic-ref --short refs/remotes/origin/HEAD   # → e.g. origin/main → base = main
 
-# Step 3: Check for uncommitted changes
+# Step 3: Commits that will be in the PR
+git rev-parse --abbrev-ref --symbolic-full-name '@{u}'   # does the branch have an upstream?
+#   Has upstream → git log '@{u}..HEAD' --oneline        (unpushed commits; empty → nothing new)
+#   No upstream  → git log origin/<base>..HEAD --oneline (whole branch; empty → nothing to PR)
+
+# Step 4: Uncommitted changes
 git status --short
-# If dirty → remind user to commit first (do NOT auto-stage)
+# If dirty → remind the user to commit first (do NOT auto-stage)
 ```
+
+> PowerShell: quote `'@{u}'` as shown — unquoted `@{...}` is a hashtable literal.
 
 ---
 
 ## 3. Push to Remote
 
 ```bash
-# Push current branch (first time: set upstream)
-git push -u origin $(git branch --show-current)
+# First push of this branch: set upstream
+git push -u origin <current-branch>
 
-# Subsequent pushes
+# Later pushes
 git push
 ```
 
-> ⚠️ `git push --force` / `git push -f` is **strictly prohibited**. If push is rejected, report the conflict and ask the user how to proceed.
+> ⚠️ `git push --force` / `-f` / `--force-with-lease` is **strictly prohibited**. If the push is rejected, report the conflict and ask the user how to proceed.
 
 ---
 
 ## 4. PR Title Format
 
-Follow the same Commitizen convention as `git-commit`:
+Follow the same Commitizen convention as the `git-commit` skill:
 
 ```
 <type>(<scope>): <subject>
@@ -70,8 +77,8 @@ Follow the same Commitizen convention as `git-commit`:
 **Examples:**
 ```
 feat(auth): 新增 JWT 過期自動登出機制
-fix(bet): 修正押注金額為零時未回傳錯誤的問題
-refactor(api): 拆分 oneApiService 為 debit / payout 雙函式
+fix(order): 修正訂單數量為零時未回傳錯誤的問題
+refactor(api): split paymentService into charge / refund functions
 ```
 
 ---
@@ -107,11 +114,11 @@ Always generate a PR body using this structure:
 ## 6. Execution Flow
 
 ```
-1. Run pre-flight checks (branch, unpushed commits, dirty state)
+1. Run pre-flight checks (branch, base, commits, dirty state)
 2. Print proposed PR title in a fenced code block
 3. Print proposed PR body in a fenced code block
 4. Ask: "Confirm push and open PR?"
-5a. User approves → git push, then output GitHub CLI command or PR URL
+5a. User approves → git push, then create the PR (Section 7/8) or output the title + body to paste
 5b. User requests changes → Revise, reprint, ask again
 5c. User declines → Halt without pushing
 ```
@@ -120,121 +127,111 @@ Always generate a PR body using this structure:
 
 ---
 
-## 7. GitHub CLI (Optional, If gh is Installed)
+## 7. Detect Platform
 
-> 📌 **Platform Note**: Use the **Windows PowerShell** section if you are on Windows (including Git Bash).
-> The Linux/macOS section uses HEREDOC syntax which is incompatible with PowerShell.
-> Per the `git-commit` skill anti-patterns, never use HEREDOC for multi-line git operations on Windows.
+```bash
+git remote get-url origin
+# Contains "github.com"                     → GitHub CLI (Section 8)
+# Contains "gitlab.com" or self-hosted GitLab → GitLab CLI (Section 9)
+```
 
-### Windows PowerShell (Primary)
+If the matching CLI is not installed, output the title + body as code blocks for the user to paste into the web UI.
+
+The PR body goes into a file in the **OS temp dir** (never the repo, where it could be committed) and is deleted right after.
+
+---
+
+## 8. GitHub CLI (`gh`)
+
+### Windows PowerShell
 
 ```powershell
-# Check if gh is available
-gh --version
+$base   = 'main'                      # from pre-flight Step 2
+$branch = git branch --show-current
+$bodyFile = Join-Path $env:TEMP 'pr_body.md'
+# UTF-8 without BOM (Out-File in PowerShell 5.1 adds a BOM that shows up in the PR body)
+[IO.File]::WriteAllText($bodyFile, $prBody, (New-Object Text.UTF8Encoding $false))
 
-# Step 1: Get current branch name (must store in variable — inline subexpression does NOT work in PowerShell)
-$currentBranch = git branch --show-current
-
-# Step 2: Write the PR body to a temp file
-$prBody | Out-File -FilePath "$env:TEMP\pr_body.md" -Encoding utf8
-
-# Step 3: Create PR using --body-file (avoids shell quoting issues)
 gh pr create `
   --title "feat(auth): 新增 JWT 過期自動登出機制" `
-  --body-file "$env:TEMP\pr_body.md" `
-  --base main `
-  --head $currentBranch
+  --body-file $bodyFile `
+  --base $base `
+  --head $branch
 
-# Step 4: Clean up temp file immediately after
-Remove-Item "$env:TEMP\pr_body.md"
+Remove-Item $bodyFile
 ```
 
-### Linux / macOS / Git Bash Equivalent
+### Bash / Git Bash / zsh
 
 ```bash
-# Check if gh is available
-gh --version
-
-# Step 1: Write the PR body to a temp file (uses workspace scratch dir or /tmp)
-# Note: HEREDOC (<< 'EOF') is for Linux/macOS bash only.
-# Do NOT use HEREDOC in Windows PowerShell or Git Bash — use the PowerShell section above instead.
-cat > ./scratch_pr_body.md << 'EOF'
-[paste the generated PR body here]
+base=main                              # from pre-flight Step 2
+body_file="$(mktemp)"
+cat > "$body_file" << 'EOF'
+[generated PR body]
 EOF
 
-# Step 2: Create PR
 gh pr create \
   --title "feat(auth): 新增 JWT 過期自動登出機制" \
-  --body-file ./scratch_pr_body.md \
-  --base main \
-  --head $(git branch --show-current)
+  --body-file "$body_file" \
+  --base "$base" \
+  --head "$(git branch --show-current)"
 
-# Step 3: Clean up
-rm ./scratch_pr_body.md
+rm "$body_file"
 ```
 
-If `gh` is not installed, output the PR title + body as a formatted code block for the user to paste manually.
+> Heredoc works in every bash, including Git Bash. It does not exist in PowerShell — use the section above there.
 
 ---
 
-## 8. GitLab MR (If Using GitLab)
+## 9. GitLab CLI (`glab`)
 
-### Detect Platform
-
-```bash
-# Check remote URL to determine platform
-git remote get-url origin
-# Contains "github.com" → use gh CLI (Section 7)
-# Contains "gitlab.com" or self-hosted GitLab → use glab CLI (below)
-```
-
-### Windows PowerShell (glab CLI)
+### Windows PowerShell
 
 ```powershell
-# Check if glab is available
-glab --version
+$base   = 'main'                      # from pre-flight Step 2
+$branch = git branch --show-current
+$bodyFile = Join-Path $env:TEMP 'mr_body.md'
+[IO.File]::WriteAllText($bodyFile, $mrBody, (New-Object Text.UTF8Encoding $false))
 
-# Step 1: Get current branch name (must store in variable — inline subexpression does NOT work in PowerShell)
-$currentBranch = git branch --show-current
-
-# Step 2: Write the MR body to a temp file
-$mrBody | Out-File -FilePath "$env:TEMP\mr_body.md" -Encoding utf8
-
-# Step 3: Create MR using glab
 glab mr create `
   --title "feat(auth): 新增 JWT 過期自動登出機制" `
-  --description-file "$env:TEMP\mr_body.md" `
-  --target-branch main `
-  --source-branch $currentBranch `
+  --description (Get-Content -Raw -Encoding UTF8 $bodyFile) `
+  --target-branch $base `
+  --source-branch $branch `
   --remove-source-branch
 
-# Step 4: Clean up
-Remove-Item "$env:TEMP\mr_body.md"
+Remove-Item $bodyFile
 ```
 
-### Linux / macOS / Git Bash
+### Bash / Git Bash / zsh
 
 ```bash
+base=main                              # from pre-flight Step 2
+body_file="$(mktemp)"
+cat > "$body_file" << 'EOF'
+[generated MR body]
+EOF
+
 glab mr create \
   --title "feat(auth): 新增 JWT 過期自動登出機制" \
-  --description-file ./scratch_mr_body.md \
-  --target-branch main \
-  --source-branch $(git branch --show-current) \
+  --description "$(cat "$body_file")" \
+  --target-branch "$base" \
+  --source-branch "$(git branch --show-current)" \
   --remove-source-branch
 
-rm ./scratch_mr_body.md
+rm "$body_file"
 ```
-
-If `glab` is not installed, output the MR title + body as a formatted code block for the user to paste manually into the GitLab UI.
 
 ---
 
-## 9. Anti-patterns
+## 10. Anti-patterns
 
 | ❌ DON'T | ✅ DO |
 |:---|:---|
 | `git push -f` to resolve conflicts | Report conflict, ask user to resolve |
 | Auto-push without confirmation | Always confirm before push |
-| Push directly to `main`/`master` | Ensure feature branch is active |
-| Skip pre-flight checks | Always run Steps 1-3 first |
+| Push directly to the default branch | Ensure a feature branch is active |
+| Hardcode `--base main` | Use the default branch found in pre-flight Step 2 |
+| Write the PR body file inside the repo | Use the OS temp dir and delete it |
+| Skip pre-flight checks | Always run Steps 1-4 first |
 | Leave PR body empty | Always generate title + body from commits |

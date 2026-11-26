@@ -19,6 +19,8 @@ description: Diagnose and fix failing CI pipeline jobs by reading logs, identify
 
 ```
 Step 1: Read the CI log
+    ├─ GitHub: gh run list --branch <branch>  →  gh run view <run-id> --log-failed
+    ├─ GitLab: glab ci view  /  glab ci trace <job-id>
     └─ Identify the failing job name (e.g., "test", "lint", "build")
 
 Step 2: Classify the failure type
@@ -48,36 +50,43 @@ npx jest path/to/failing.test.js --verbose
 
 | CI Log Pattern | Root Cause | Fix |
 |:---|:---|:---|
-| `Cannot connect to MongoDB` | Test DB not configured in CI env | Add `MONGO_URI` to CI secrets/env vars |
-| `Nock: No match for request` | Real HTTP call attempted in test | Add nock mock for the missing request |
+| `Cannot connect to MongoDB` | Test DB not configured in CI env | Set `DB_URI` (same name as `.env.test`) in the CI env |
+| `Nock: Disallowed net connect` / `No match for request` | Real HTTP call attempted in test | Add nock mock for the missing request |
 | `Timeout exceeded` | `afterAll` not closing DB connection | Add `await mongoose.disconnect()` to teardown |
 | `Expected X, received undefined` | Mock return shape mismatch | Check `.mockResolvedValue()` structure |
 | `ECONNREFUSED 127.0.0.1:6379` | Redis not available in CI | Add Redis service to CI config (see 3c) |
 
 ### 3c. Adding services to CI
 
-**GitHub Actions** (`.github/workflows/test.yml`):
+> Editing CI config is a Red-zone change (`AGENTS.md` Section 3): propose the diff and wait for approval.
+
+**GitHub Actions** (`.github/workflows/test.yml`) — job runs on the runner, services are reached via `localhost`:
 ```yaml
 services:
   mongodb:
-    image: mongo:6
+    image: mongo:7
     ports:
       - 27017:27017
   redis:
     image: redis:7
     ports:
       - 6379:6379
+env:
+  NODE_ENV: test
+  DB_URI: mongodb://localhost:27017/myapp_test
+  REDIS_URL: redis://localhost:6379
 ```
 
-**GitLab CI** (`.gitlab-ci.yml`):
+**GitLab CI** (`.gitlab-ci.yml`) — services are reached by their **image name** (or `alias`), not `localhost`:
 ```yaml
 test:
   services:
-    - mongo:6
+    - mongo:7
     - redis:7
   variables:
-    MONGO_URI: mongodb://localhost:27017/testdb
-    REDIS_URL: redis://localhost:6379
+    NODE_ENV: test
+    DB_URI: mongodb://mongo:27017/myapp_test
+    REDIS_URL: redis://redis:6379
 ```
 
 ---
@@ -98,27 +107,24 @@ npx prettier --check "src/**/*.js"
 npx prettier --write "src/**/*.js"
 ```
 
-**After fixing**: Commit only the formatting changes separately:
-```bash
-git add -p  # Stage selectively
-# Use type: fix or chore for lint-only commits
-git commit -m "chore(lint): 修正 ESLint 警告與 Prettier 格式"
-```
+**After fixing**: keep formatting changes in their own commit. List the changed files and ask the user to stage them (or to approve `git add <listed files>`), then follow the `git-commit` skill, e.g. `chore(lint): 修正 ESLint 警告與 Prettier 格式`.
+
+> `git add -p` is interactive — an agent cannot drive it. Only the user runs it.
 
 ---
 
 ## 5. Build Error Resolution
 
 ```bash
-# Reproduce locally
+# Reproduce locally (npm run build is Red zone — ask first)
 npm run build 2>&1 | head -50
 ```
 
 | CI Log Pattern | Root Cause | Fix |
 |:---|:---|:---|
-| `Module not found` | Import path incorrect or missing dep | Check file path, run `npm install` |
+| `Module not found` | Import path incorrect or missing dep | Check file path first; a missing dep → propose `npm install` and wait for approval |
 | `SyntaxError: Unexpected token` | Node version mismatch | Align CI Node version with local (check `.nvmrc`) |
-| `Cannot find module 'X'` | Dependency not in `package.json` | Run `npm install X --save` and commit `package.json` |
+| `Cannot find module 'X'` | Dependency not in `package.json` | Propose `npm install X` (Red zone — wait for approval), then commit `package.json` + lockfile |
 | `Heap out of memory` | Bundle too large for CI runner | Add `NODE_OPTIONS=--max-old-space-size=4096` to CI env |
 
 ---
@@ -151,7 +157,8 @@ Work through this list before guessing:
 - [ ] All env variables present in CI secrets?
 - [ ] `npm ci` used instead of `npm install` in CI? (`npm ci` is deterministic)
 - [ ] Test database configured and reachable in CI?
-- [ ] Any `console.log` or `nock.recorder.rec()` left in test files?
+- [ ] Any `console.log`, `nock.recorder.rec()` or `nock.enableNetConnect()` left in test files?
+- [ ] Tests loading `.env.test` (not `.env`)? See the `testing` skill, Section 2.
 - [ ] File paths case-sensitive? (macOS is case-insensitive, Linux CI is not)
 - [ ] Any `test.only` or `describe.only` that skips required setup tests?
 
@@ -163,15 +170,12 @@ Work through this list before guessing:
 # Verify fix locally before pushing
 npm test
 npm run lint
-npm run build  # if applicable
-
-# Commit the fix
-git add -p
-# Propose commit message following git-commit.md conventions
-# Example: fix(ci): 補充 Redis service 設定至 GitHub Actions workflow
+npm run build  # if applicable — Red zone, ask first
 ```
 
-**Then push to trigger CI again — do not force push.**
+Then hand over to the `git-commit` skill (the user stages; you propose the message), e.g. `fix(ci): 補充 Redis service 設定至 GitHub Actions workflow`.
+
+**Push only when the user asks (`create-pull-request` skill) — never force push.**
 
 ---
 

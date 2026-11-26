@@ -66,10 +66,10 @@ All logs **must** be structured JSON in production environments. Plain text logs
 
 ```js
 // In Express middleware — generate requestId at request entry point
-const { v4: uuidv4 } = require('uuid');
+const { randomUUID } = require('node:crypto'); // built in — no extra package
 
 app.use((req, res, next) => {
-  req.requestId = uuidv4();
+  req.requestId = randomUUID();
   res.setHeader('X-Request-Id', req.requestId);
   next();
 });

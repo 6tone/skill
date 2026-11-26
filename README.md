@@ -54,15 +54,39 @@ bash ~/ai-skill-pack/install.sh .
 Add this to the project's `.gitignore` so skill history stays in the pack's own repo:
 
 ```gitignore
-.ai/              # the pack itself, if cloned inside the project
-.claude/skills/   # installed copies
+# the pack itself, if cloned inside the project
+.ai/
+# installed copies
+.claude/skills/
 .agents/
 ```
+
+> `.gitignore` has no trailing comments — `# ...` must sit on its own line, or it becomes part of the pattern.
 
 Each clone of the project then needs one install run to get the skills back.
 `AGENTS.md`, `CLAUDE.md`, `docs/glossary.md` and `.claude/settings.json` hold project-specific content: commit them with the project, or ignore them too if the project should carry no agent files at all.
 
 After the first install, fill in every `[...]` placeholder in `AGENTS.md` and `docs/glossary.md`.
+
+### Upgrading projects that were installed earlier
+
+Install never overwrites `AGENTS.md` or `.claude/settings.json`, so rule changes in `templates/` do **not** reach existing projects. After changing a template, diff it against each project's copy and merge by hand:
+
+```bash
+git diff --no-index ~/ai-skill-pack/templates/AGENTS.md AGENTS.md
+git diff --no-index ~/ai-skill-pack/templates/claude-settings.json .claude/settings.json
+```
+
+### Machine-wide rules (user level)
+
+Some rules protect the machine, not a project — e.g. Hard Rule 7 (never expose the real IP to restricted sites). Put those in the **user-level** Claude Code files as well, so they apply in every folder, including projects that never ran install and this pack's own repo:
+
+| File | Holds |
+|:---|:---|
+| `~/.claude/CLAUDE.md` | The rule text (loaded in every session) |
+| `~/.claude/settings.json` | The `ask` rules for `curl` / `wget` / `Invoke-WebRequest` / `Invoke-RestMethod` |
+
+Antigravity has no user-level equivalent: keep the rule in each project's `AGENTS.md` and add `curl` / `wget` / `Invoke-WebRequest` to its terminal deny list.
 
 ---
 
@@ -98,6 +122,7 @@ There is no routing index anymore: both tools show agents each skill's `descript
 
 ```
 ai-skill-pack/
+├── CLAUDE.md                     ← rules for editing the pack itself (not installed)
 ├── README.md
 ├── install.ps1 / install.sh
 ├── skills/
@@ -115,9 +140,6 @@ ai-skill-pack/
 
 | Version | Date | Description |
 |:---|:---|:---|
-| v1.0 | [YYYY-MM-DD] | Initial release |
-| v1.1 | [YYYY-MM-DD] | Added YAML frontmatter to all skills; upgraded testing.md; added create-pull-request, ci-fix, web-performance-audit |
-| v1.2 | [YYYY-MM-DD] | Bug fixes across skill files; added React Hooks rules to coding.md; added logging.md |
-| v1.3 | [YYYY-MM-DD] | Optimization & Cleanup: removed cross-file duplication; consolidated DRY rules; stateless compatibility improvements |
-| v1.4 | [YYYY-MM-DD] | Quality fixes: generic examples throughout; glossary.template.md added; routing table synced |
+| v1.0 – v1.4 | 2026-08-18 – 2026-08-21 | Early iterations (exact dates per version not recorded): frontmatter on all skills; added create-pull-request, ci-fix, web-performance-audit, logging, glossary template, INDEX routing; cross-file de-duplication |
 | v2.0 | 2026-10-16 | Restructured for Claude Code + Antigravity: skills moved to `skills/<name>/SKILL.md`; `sop.md` and `.cursorrules` merged into `templates/AGENTS.md`; INDEX routing replaced by native skill discovery; project placeholders moved to `AGENTS.md`; added install scripts and Claude Code permission template |
+| v2.1 | 2026-10-27 | Hard Rule 7 (real-IP protection) + danger-zone 6.2; testing guards against non-test DBs and blocks real network; SSRF + schema validation in security; auth token modes in architecture; cross-shell commit / PR commands; stricter git and `.env` permission rules; removed leftover `sop.md` / `INDEX.md`; user-level rules section |

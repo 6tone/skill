@@ -1,6 +1,6 @@
 ---
 name: git-commit
-description: Generate and execute git commit. Triggered when the user expresses commit intent, including explicit commands ("commit", "pack", "clean up progress", "save progress", "wrap up") and conversational continuations.
+description: Generate a Commitizen-style commit message from staged changes and run git commit after the user confirms. Use only when the user explicitly asks to commit ("commit", "提交", "打包", "save progress to git") — not for "done", "save" or "wrap up" on their own.
 ---
 
 # Git Commit — Version Control Commit Style
@@ -11,10 +11,10 @@ description: Generate and execute git commit. Triggered when the user expresses 
 
 **Wait for explicit intent before starting; executing any git commands autonomously is strictly prohibited.**
 
-Common trigger expressions:
-"commit", "commit please", "pack", "save progress", "wrap up", "done with this stage", "save", "that's it for now"
+Trigger expressions (commit intent is explicit):
+"commit", "commit please", "提交", "打包", "幫我 commit", "save progress to git"
 
-Vague phrases such as "current progress" or "current state" — if uncommitted changes exist in the working directory, default to treating this as a commit request.
+**Not triggers on their own**: "done", "save", "wrap up", "that's it for now", "current progress". These usually mean the task is finished, not that a commit is wanted. At most, ask once: "要 commit 嗎？" — and do nothing until the user answers.
 
 ---
 
@@ -89,21 +89,32 @@ Vague phrases such as "current progress" or "current state" — if uncommitted c
 
 ## 5. Technical Execution Standards
 
+**Single-line message** — works in every shell:
+
 ```bash
-# ✅ Correct (Single-line message)
 git commit -m "feat(auth): 新增 JWT 驗證中介層"
-
-# ✅ Correct (Multi-line message with body using ANSI-C quoting)
-git commit -m $'feat(auth): 新增 JWT 驗證中介層\n\n- 實作 verifyToken middleware\n- 整合至 /api 路由'
-
-# ❌ Prohibited: Using HEREDOC or subshell substitutions (causes .git/index.lock conflicts)
-git commit -m "$(cat <<'EOF'
-subject
-
-body
-EOF
-)"
 ```
+
+**Message with a body** — write it to a file in the OS temp dir (never the repo), commit with `-F`, then delete it. This avoids every shell-quoting difference:
+
+```powershell
+# Windows PowerShell 5.1 — write UTF-8 *without* BOM (Out-File/Set-Content add a BOM to the subject line)
+$msgFile = Join-Path $env:TEMP 'commit_msg.txt'
+$msg = "feat(auth): 新增 JWT 驗證中介層`n`n- 實作 verifyToken middleware`n- 整合至 /api 路由`n"
+[IO.File]::WriteAllText($msgFile, $msg, (New-Object Text.UTF8Encoding $false))
+git commit -F $msgFile
+Remove-Item $msgFile
+```
+
+```bash
+# Bash / Git Bash / zsh
+msg_file="$(mktemp)"
+printf '%s\n' 'feat(auth): 新增 JWT 驗證中介層' '' '- 實作 verifyToken middleware' '- 整合至 /api 路由' > "$msg_file"
+git commit -F "$msg_file"
+rm "$msg_file"
+```
+
+> `$'...\n...'` (ANSI-C quoting) works only in bash/zsh — PowerShell passes it literally. Do not use it in instructions meant for both shells.
 
 **No trailers allowed**: Do not append `Co-Authored-By: Claude ...` or any AI signature lines to the commit message.
 
@@ -129,7 +140,7 @@ refactor(app): 建立 icon item 元件並替換重複程式碼
 
 chore(env): 更新 .env.example，補充 REDIS_URL 欄位說明
 
-docs(api): 更新注單查詢 API 的 response 欄位定義
+docs(api): 更新訂單查詢 API 的 response 欄位定義
 ```
 
 ---
@@ -141,5 +152,6 @@ docs(api): 更新注單查詢 API 的 response 欄位定義
 | Run `git add .` or `git commit -a` autonomously | Commit only what is already staged. |
 | Describe unstaged files in the commit body | Ignore unstaged files completely; analyze `git diff --cached` only. |
 | Append `Co-Authored-By: Claude ...` | Keep commit messages strictly in Commitizen format with no trailers. |
-| Use HEREDOC syntax for multi-line commits | Use `-m` flag or ANSI-C quote formatting (`$'...\n...'`). |
+| Shell-specific quoting tricks for multi-line messages | Single line → `-m`; with body → temp file + `git commit -F` (Section 5). |
 | Commit immediately upon vague user feedback | Wait for explicit confirmation keywords. |
+| Treat "done" / "wrap up" as a commit request | Ask once, or do nothing. |

@@ -1,6 +1,6 @@
 ---
 name: coding-standards
-description: Apply coding conventions, naming rules, error handling patterns, and quality standards for Node.js/React projects. Code examples are in JavaScript — adapt the patterns to your language and framework as needed. Use when writing new functions, refactoring existing code, adding API endpoints, handling async operations, or reviewing naming consistency.
+description: Apply coding conventions, naming rules, error handling patterns, and quality standards for any language. Code examples are in JavaScript/React; the rules (layering, SRP, semantic states, naming, error envelopes) apply equally to Python, Go and others — adapt syntax to the stack in AGENTS.md. Use when writing new functions, refactoring existing code, adding API endpoints, handling async operations, or reviewing naming consistency.
 ---
 
 # Coding — Coding Standards
@@ -46,14 +46,15 @@ router.get('/users', asyncHandler(async (req, res) => {
 }));
 
 // Throw a semantic AppError when business rules are violated
-throw new AppError('INSUFFICIENT_BALANCE', 400);
+// Code format, status mapping and AppError class: the `logging` skill, Section 4
+throw new AppError('ORDER_INSUFFICIENT_BALANCE', 422, 'Account balance is below the required order amount.');
 ```
 
 ---
 
 ## 4. Semantic State Declaration (No Mathematical Shortcuts)
 
-When dealing with business states (such as win/loss outcomes, order status, or transaction types), **you must explicitly declare semantic variables**:
+When dealing with business states (such as order status, payment results, or transaction types), **you must explicitly declare semantic variables**:
 
 ```js
 // ❌ Prohibited: Using mathematical shortcuts to infer business status
@@ -107,7 +108,7 @@ Before executing `forEach` or `map` on arrays, **always verify that the target i
 ```js
 // ✅ Correct
 if (Array.isArray(orders) && orders.length > 0) {
-  orders.forEach(order => settle(order));
+  orders.forEach(order => fulfill(order));
 }
 ```
 
@@ -154,14 +155,15 @@ function getAuthToken() { ... } // Not recognized as a Hook by linters/React
 
 ### 9-3. Props Discipline
 
-```js
-// ✅ Correct: Define PropTypes or TypeScript interface at top of file
-import PropTypes from 'prop-types';
+```tsx
+// ✅ Correct: Type props with a TypeScript interface at the top of the file
+// (PropTypes are ignored by React 19 — do not add new ones)
+interface UserCardProps {
+  userId: string;
+  onLogout: () => void;
+}
 
-UserCard.propTypes = {
-  userId: PropTypes.string.isRequired,
-  onLogout: PropTypes.func.isRequired,
-};
+function UserCard({ userId, onLogout }: UserCardProps) { /* ... */ }
 
 // ❌ Prohibited: Spreading unknown props onto DOM elements
 const Button = ({ ...props }) => <button {...props} />; // Leaks unknown attributes to DOM
@@ -170,14 +172,20 @@ const Button = ({ ...props }) => <button {...props} />; // Leaks unknown attribu
 ### 9-4. Async in Effects
 
 ```js
-// ✅ Correct: Define async function inside useEffect, call it immediately
+// ✅ Correct: async function inside the effect, aborted on cleanup
 useEffect(() => {
+  const controller = new AbortController();
   async function loadData() {
-    const data = await fetchData();
-    setData(data);
+    try {
+      const data = await apiClient.get(`/api/users/${userId}`, { signal: controller.signal });
+      setData(data);
+    } catch (err) {
+      if (!controller.signal.aborted) setError(err);
+    }
   }
   loadData();
-}, []);
+  return () => controller.abort(); // Prevents a stale response overwriting newer state
+}, [userId]);
 
 // ❌ Prohibited: Making the useEffect callback itself async
 useEffect(async () => { ... }, []); // Returns a Promise, breaks cleanup

@@ -1,6 +1,6 @@
 ---
 name: danger-zone
-description: Restrict AI terminal, file system, git, and database operations to prevent irreversible damage. Use when the AI is about to execute any package management command, file deletion, git operation, or database write in production environments.
+description: Restrict AI terminal, file system, git, database, and outbound network operations to prevent irreversible damage and real-IP exposure. Use when the AI is about to execute any package management command, file deletion, git operation, database write in production environments, or a local request (curl, WebFetch, browser, script) to an external site.
 ---
 
 # Danger Zone — Danger Zone Rules
@@ -43,9 +43,10 @@ The following read-only git commands may be executed autonomously without user a
 | Allowed Command | Purpose |
 |:---|:---|
 | `git status` / `git status --short` | Check working tree state |
-| `git diff --cached` | Inspect staged changes (required by the `git-commit` skill) |
-| `git log --oneline` / `git log -n <N>` | Read commit history |
-| `git branch --show-current` | Identify current branch |
+| `git diff` / `git diff --cached` / `git diff <a>..<b>` | Inspect changes (`--cached` is required by the `git-commit` skill) |
+| `git show <ref>` | Inspect a commit |
+| `git log --oneline` / `git log -n <N>` / `git log <a>..<b>` | Read commit history |
+| `git branch --show-current` / `git branch -a` | Identify branches |
 | `git remote get-url origin` | Detect remote platform (GitHub / GitLab) |
 
 ### 🚫 Prohibited (Write / Destructive — Requires Authorization)
@@ -53,12 +54,13 @@ The following read-only git commands may be executed autonomously without user a
 | Prohibited Operation | Description |
 |:---|:---|
 | Running **write** `git` commands autonomously | You must wait for explicit user instructions (e.g., "commit", "push") |
-| `git push -f` / `git push --force` | Strictly Prohibited. Overwriting remote history causes team collaboration disasters. |
+| `git push -f` / `git push --force` / `--force-with-lease` (flag in any position) | Strictly Prohibited. Overwriting remote history causes team collaboration disasters. |
 | `git reset --hard` | Strictly Prohibited unless explicit user consent is given. Use `git stash` instead. |
 | `git branch -D <name>` | Prohibited from force-deleting branches without confirmation. |
-| `git add .` / `git add -A` | Prohibited from staging all files autonomously. The user must select files to stage. |
+| `git add .` / `git add -A` / `git add --all` / `git commit -a` / `git commit -am` | Prohibited from staging all files autonomously. The user must select files to stage. |
+| `git clean -f` / `git checkout -- .` / `git restore .` | Prohibited: silently discards uncommitted work. List the files and ask. |
 
-> `git add -p` (interactive patch staging) is **allowed** — the user selects each hunk manually, so it is not considered autonomous staging.
+> `git add -p` (interactive patch staging) is for the **user** to run — the user selects each hunk. Agents cannot drive interactive commands; ask the user to stage, or propose `git add <explicit file list>` and wait for approval.
 
 ---
 
@@ -78,12 +80,45 @@ The following read-only git commands may be executed autonomously without user a
 |:---|:---|:---|
 | `kill -9 <PID>` (Non-project process) | Linux / macOS | Prohibited from terminating unknown processes |
 | `taskkill /F /PID <PID>` | Windows PowerShell | Same as above |
-| `export VAR=value` modifying system env vars | Linux / macOS / Git Bash | Project variables must be written to the `.env` file |
-| `[Environment]::SetEnvironmentVariable` | Windows PowerShell | Same as above |
+| Persisting env vars: appending `export VAR=value` to `~/.bashrc` / `~/.zshrc` / `~/.profile` | Linux / macOS / Git Bash | Project variables must be written to the `.env` file |
+| `setx VAR value` / `[Environment]::SetEnvironmentVariable(..., 'User' or 'Machine')` | Windows | Same as above |
+
+> A one-off `export VAR=value` or `$env:VAR = 'value'` for the current command is fine — it disappears with the shell.
 
 ---
 
 ## 6. External Connection Protection
 
+### 6.1 Production APIs
+
 - Prohibited from using terminal commands to connect directly to any **production API** endpoint (including your own project's production backend) to test or mutate data.
 - Testing should use Postman, local dev servers, or structured integration tests, rather than raw terminal `curl` requests sent to production.
+
+### 6.2 Real-IP Protection (Ask Before Connecting)
+
+Every request the AI starts from the **local machine** is seen by the destination with the user's real IP. The user hides it with a VPN and needs time to turn it on.
+
+**Covers every way of connecting**: `curl` / `wget` / `curl.exe`, `Invoke-WebRequest` / `iwr` / `Invoke-RestMethod` / `irm`, WebFetch, browser tools, `node` / `python` scripts, and tests that send real HTTP requests.
+
+| Destination | Action |
+|:---|:---|
+| Mainstream big-company sites: GitHub, Google, AWS, Cloudflare, npm / pnpm registry, PyPI, Microsoft, Anthropic, MDN, official docs | ✅ Allowed without asking |
+| Sites sensitive or illegal in Taiwan: gambling, adult, piracy, unlicensed finance / crypto platforms | 🛑 Ask first |
+| Sites that block or restrict Taiwan IPs (geo-restricted services) | 🛑 Ask first |
+| Project network targets: crawl targets, the project's own domains, origin / server IPs (listed in `AGENTS.md` Section 2) | 🛑 Ask first, even if the site looks legitimate |
+| Small or unknown sites whose nature is unclear | 🛑 Ask first — treat as sensitive |
+
+**How to ask**: state the host, the exact command and why it is needed, then wait. Proceed only after the user confirms the VPN is on (e.g. "VPN 已開"). The confirmation covers that request only, unless the user explicitly extends it to the rest of the session.
+
+**Diagnosing a project target** — prefer, in order:
+
+1. Run it **on the project's server** (e.g. the AWS host) so the target sees the server's IP, as it does for normal crawling.
+2. Write out the command for the user to run themselves after turning on the VPN.
+3. Run it locally only after the user confirms the VPN is on.
+
+**Never**:
+
+- Use `--resolve` / `Host` header tricks or `/cdn-cgi/trace` against a target from the local machine without asking — they hit the origin or CDN directly and land in its access logs.
+- Check the VPN by asking an external "what is my IP" service — that request is itself a leak. Ask the user instead.
+
+> Enforcement: `curl` / `wget` / `Invoke-WebRequest` / `Invoke-RestMethod` are `ask` rules in `.claude/settings.json`; WebFetch is pre-allowed only for big-company doc domains. These cannot tell a sensitive site from a safe one — the judgement above is still required.

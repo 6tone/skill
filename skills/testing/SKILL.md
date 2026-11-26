@@ -1,9 +1,11 @@
 ---
 name: testing
-description: Write, run, and debug tests following AAA structure with proper mocking and coverage targets. Examples use Jest + Nock for Node.js and Mongoose for MongoDB; adapt the test runner, mock library, and DB setup to your stack (e.g. Vitest, pytest, Go testing). Use when adding new features that require tests, fixing failing tests, setting up the test environment, or determining which test type to write for a given scenario.
+description: Write, run, and debug tests following AAA structure with proper mocking, network isolation and coverage targets. Examples use Jest + Nock (Node.js) with pytest equivalents; adapt the runner, mock library and DB setup to the stack declared in AGENTS.md (Vitest, pytest, Go testing, ...). Use when adding features that need tests, fixing failing tests, setting up the test environment, or choosing which test type to write.
 ---
 
 # Testing — Testing Execution Handbook
+
+> 📌 **Stack Note**: Examples use **Jest + Nock + Mongoose** (Node.js). Python equivalents are noted where they differ (pytest, `respx` / `responses`, `pytest-socket`). Use the test runner declared in `AGENTS.md`.
 
 ---
 
@@ -32,19 +34,20 @@ What are you testing?
 
 ## 2. Environment Setup (Run Once)
 
-> 📌 **Stack Note**: This setup template uses **Jest + dotenv** (Node.js) and **Mongoose** (MongoDB).
-> If your project uses a different test runner (Vitest, pytest, Go `testing`, etc.),
-> replace `jest` commands with your runner's equivalent.
-> If `HAS_DATABASE = false` or you use a different DB driver, remove or replace the DB connection block in `tests/setup.js`.
-
-### Required files
+### 2a. Test env file
 
 ```bash
-# 1. Create test env file (NEVER use .env.production)
-cp .env .env.test
-# Edit .env.test: point DB_URI to test DB, set NODE_ENV=test
+# Start from the blank template — NEVER copy .env (it holds real secrets)
+cp .env.example .env.test
+# Fill .env.test with test-only values: a dedicated test DB, NODE_ENV=test
+```
 
-# 2. Verify jest config in package.json
+- The test DB name **must** contain `test` (e.g. `myapp_test`). The setup below refuses to run otherwise.
+- Never point `.env.test` at a shared, staging or production database.
+
+### 2b. Jest config (`package.json`)
+
+```json
 {
   "scripts": {
     "test": "jest",
@@ -53,60 +56,67 @@ cp .env .env.test
   },
   "jest": {
     "testEnvironment": "node",
-    "setupFiles": ["dotenv/config"],
+    "setupFiles": ["./tests/loadEnv.js"],
     "setupFilesAfterEnv": ["./tests/setup.js"]
   }
 }
 ```
 
-### Test setup file (`tests/setup.js`)
+```js
+// tests/loadEnv.js — load .env.test, never the default .env
+require('dotenv').config({ path: '.env.test' });
+```
+
+> ⚠️ Do not use `"setupFiles": ["dotenv/config"]`: it loads `.env`, so tests would run against the development database.
+
+### 2c. Test setup file (`tests/setup.js`)
 
 ```js
-// Connect to test DB before all tests, disconnect after
-// (Note: This template is for Mongoose/MongoDB. Replace with your DB driver setup if using another DB, or remove if the project is stateless / HAS_DATABASE = false)
-const mongoose = require('mongoose');
+const nock = require('nock');
+const mongoose = require('mongoose'); // Remove the DB block if HAS_DATABASE = false
+
+// Block every real outbound request; only localhost is allowed.
+// A test that forgets a mock fails fast instead of hitting a real site
+// (which would also expose the developer's IP — see the danger-zone skill, 6.2).
+beforeAll(() => {
+  nock.disableNetConnect();
+  nock.enableNetConnect(/(localhost|127\.0\.0\.1)/);
+});
 
 beforeAll(async () => {
-  if (process.env.DB_URI) {
-    await mongoose.connect(process.env.DB_URI);
+  if (!process.env.DB_URI) return;
+  const dbName = new URL(process.env.DB_URI).pathname.slice(1);
+  if (process.env.NODE_ENV !== 'test' || !/test/i.test(dbName)) {
+    throw new Error(`Refusing to run tests against non-test database "${dbName}"`);
   }
+  await mongoose.connect(process.env.DB_URI);
 });
 
 afterAll(async () => {
   if (mongoose.connection.readyState !== 0) {
-    try {
-      await mongoose.connection.dropDatabase(); // Clean slate
-    } catch (err) {
-      // Ignore if dropDatabase is not supported/needed
-    }
+    await mongoose.connection.dropDatabase(); // Safe: guarded to *test* DBs above
     await mongoose.disconnect();
   }
+  nock.enableNetConnect();
 });
 ```
+
+**pytest equivalent**: install `pytest-socket` and run with `--disable-socket --allow-hosts=127.0.0.1,localhost`; load `.env.test` in `conftest.py` and apply the same "DB name must contain `test`" guard before any drop.
 
 ---
 
 ## 3. Running Tests
 
 ```bash
-# Run all tests once
-npm test
-
-# Run tests in watch mode (during development)
-npm run test:watch
-
-# Run a single file
-npx jest userService.test.js
-
-# Run tests matching a name pattern
+npm test                                      # all tests once
+npm run test:watch                            # watch mode
+npx jest userService.test.js                  # single file
 npx jest --testNamePattern="should return token"
-
-# Run with coverage report
-npm run test:coverage
-
-# Run only integration tests
-npx jest tests/integration/
+npm run test:coverage                         # coverage report
+npx jest tests/integration/                   # integration tests only
 ```
+
+pytest: `pytest`, `pytest path/to/test_file.py`, `pytest -k "returns_token"`, `pytest --cov`.
 
 ---
 
@@ -118,7 +128,7 @@ All tests **must** follow AAA with blank lines separating the three phases:
 describe('UserService.login', () => {
   it('should return token when credentials are valid', async () => {
     // Arrange
-    const mockUser = { username: 'testUser', passwordHash: 'hashed' };
+    const mockUser = { _id: 'u001', username: 'testUser', passwordHash: 'hashed' };
     jest.spyOn(UserModel, 'findOne').mockResolvedValue(mockUser);
 
     // Act
@@ -142,41 +152,41 @@ const request = require('supertest');
 const nock = require('nock');
 const app = require('../../src/app');
 
-describe('POST /api/bet', () => {
+describe('POST /api/orders', () => {
   afterEach(() => {
     nock.cleanAll(); // Reset HTTP mocks after each test
   });
 
-  it('should place bet and return betId', async () => {
+  it('should create order and return orderId', async () => {
     // Arrange: Mock upstream API
-    nock('https://upstream-api.com')
-      .post('/bet/place')
-      .reply(200, { betId: 'abc123', status: 'PLACED' });
+    nock('https://upstream-api.example.com')
+      .post('/orders')
+      .reply(200, { orderId: 'ord_123', status: 'PENDING' });
 
     // Act
     const res = await request(app)
-      .post('/api/bet')
+      .post('/api/orders')
       .set('Authorization', 'Bearer valid-token')
-      .send({ gameId: 'g001', amount: 100, selection: 'BIG' });
+      .send({ productId: 'p001', quantity: 2 });
 
     // Assert
     expect(res.status).toBe(200);
-    expect(res.body.data.betId).toBe('abc123');
+    expect(res.body.data.orderId).toBe('ord_123');
   });
 
   it('should return 502 when upstream API fails', async () => {
     // Arrange: Simulate upstream failure
-    nock('https://upstream-api.com')
-      .post('/bet/place')
+    nock('https://upstream-api.example.com')
+      .post('/orders')
       .reply(500, { error: 'Internal Server Error' });
 
     // Act
     const res = await request(app)
-      .post('/api/bet')
+      .post('/api/orders')
       .set('Authorization', 'Bearer valid-token')
-      .send({ gameId: 'g001', amount: 100, selection: 'BIG' });
+      .send({ productId: 'p001', quantity: 2 });
 
-    // Assert — should map upstream 500 to 502 Bad Gateway
+    // Assert — upstream 500 maps to 502 Bad Gateway
     expect(res.status).toBe(502);
   });
 });
@@ -189,40 +199,34 @@ describe('POST /api/bet', () => {
 Mock at the boundary — mock the dependency, not the unit under test.
 
 ```js
-const SettlementService = require('../../src/services/settlementService');
-const BetModel = require('../../src/models/betModel');
+const RefundService = require('../../src/services/refundService');
+const OrderModel = require('../../src/models/orderModel');
 
-describe('SettlementService.settle', () => {
+describe('RefundService.refund', () => {
   afterEach(() => {
     jest.restoreAllMocks(); // Always restore after each test
   });
 
-  it('should mark order as WIN when result matches', async () => {
+  it('should mark order as REFUNDED when order is COMPLETED', async () => {
     // Arrange
-    const mockBet = { _id: 'bet001', selection: 'BIG', amount: 100 };
-    jest.spyOn(BetModel, 'findById').mockResolvedValue(mockBet);
-    jest.spyOn(BetModel, 'findByIdAndUpdate').mockResolvedValue({ ...mockBet, result: 'WIN', payout: 190 });
+    const mockOrder = { _id: 'ord001', status: 'COMPLETED', amount: 100 };
+    jest.spyOn(OrderModel, 'findById').mockResolvedValue(mockOrder);
+    jest.spyOn(OrderModel, 'findByIdAndUpdate').mockResolvedValue({ ...mockOrder, status: 'REFUNDED', refunded: 100 });
 
     // Act
-    const result = await SettlementService.settle('bet001', { outcome: 'BIG', total: 15 });
+    const result = await RefundService.refund('ord001');
 
     // Assert
-    expect(result.result).toBe('WIN');
-    expect(result.payout).toBe(190);
+    expect(result.status).toBe('REFUNDED');
+    expect(result.refunded).toBe(mockOrder.amount);
   });
 
-  it('should refund bet when outcome is a push/draw', async () => {
+  it('should throw AppError when order is still PENDING', async () => {
     // Arrange
-    const mockBet = { _id: 'bet002', selection: 'BIG', amount: 100 };
-    jest.spyOn(BetModel, 'findById').mockResolvedValue(mockBet);
-    jest.spyOn(BetModel, 'findByIdAndUpdate').mockResolvedValue({ ...mockBet, result: 'DRAW', payout: 100 });
+    jest.spyOn(OrderModel, 'findById').mockResolvedValue({ _id: 'ord002', status: 'PENDING', amount: 100 });
 
-    // Act
-    const result = await SettlementService.settle('bet002', { outcome: 'PUSH', total: 20 });
-
-    // Assert
-    expect(result.result).toBe('DRAW');
-    expect(result.payout).toBe(mockBet.amount); // Full refund
+    // Act + Assert
+    await expect(RefundService.refund('ord002')).rejects.toMatchObject({ code: 'ORDER_REFUND_NOT_ALLOWED' });
   });
 });
 ```
@@ -233,12 +237,13 @@ describe('SettlementService.settle', () => {
 
 | Scenario | Tool | Rule |
 |:---|:---|:---|
-| External HTTP API calls | `nock` | Mock at network level, not at the service layer |
+| External HTTP API calls | `nock` (pytest: `respx` / `responses`) | Mock at network level, not at the service layer |
 | Internal module methods | `jest.spyOn()` | Prefer spyOn over jest.mock() for better restore control |
 | Full module mock | `jest.mock('../../src/models/...')` | Only when spyOn is insufficient |
 | Timers / Date | `jest.useFakeTimers()` | Always restore with `jest.useRealTimers()` after |
 
 **Critical rules:**
+- Real outbound network is blocked in tests (Section 2c). Never re-enable it to "make a test pass" — add the missing mock.
 - Always call `nock.cleanAll()` or `jest.restoreAllMocks()` in `afterEach`
 - Simulate **error scenarios**, not just the happy path
 - **Do NOT over-mock internal services** in integration tests — that defeats validation
@@ -256,21 +261,26 @@ npx jest path/to/failing.test.js
 
 # Step 3: Add --detectOpenHandles if tests hang after completion
 npx jest --detectOpenHandles
-
-# Step 4: Check if nock is blocking real HTTP calls
-# Add this temporarily at the top of the test file:
-nock.recorder.rec(); // Records real HTTP requests for debugging
-
-# Step 5: Print nock's interceptor list to verify mocks are set up
-console.log(nock.pendingMocks());
 ```
+
+```js
+// Step 4: List mocks that were set up but never called
+console.log(nock.pendingMocks());
+
+// Step 5: Log requests nock could not match (no real request is sent)
+nock.emitter.on('no match', (req) => console.log('No match:', req.method, req.path));
+```
+
+> 🚫 Do not use `nock.recorder.rec()` or temporarily allow net connect to "see what the real API returns" — that sends real requests from the local machine. Ask the user for a sample response, or have it captured on the server.
 
 **Common failure patterns:**
 
 | Symptom | Likely Cause | Fix |
 |:---|:---|:---|
 | Test hangs indefinitely | DB connection not closed | Check `afterAll(mongoose.disconnect)` |
-| `Nock: No match for request` | Mock URL mismatch | Log `req.path` and compare with nock path |
+| `Nock: Disallowed net connect` | Request not mocked | Add a nock mock for that host/path |
+| `Nock: No match for request` | Mock URL mismatch | Compare the `no match` log with the nock path |
+| `Refusing to run tests against non-test database` | `.env.test` missing or wrong DB | Point `DB_URI` in `.env.test` at a `*_test` database |
 | Flaky tests (pass sometimes) | Shared state between tests | Add `afterEach(() => jest.restoreAllMocks())` |
 | `Cannot read properties of undefined` | Mock not returning correct shape | Verify `.mockResolvedValue(...)` return shape |
 
@@ -280,13 +290,12 @@ console.log(nock.pendingMocks());
 
 ```js
 // describe: Name of the module or function being tested
-describe('SettlementService.settle', () => {
+describe('RefundService.refund', () => {
 
   // it: "should [expected behavior] when [condition]"
-  it('should mark order as WIN when draw result matches bet numbers', async () => { ... });
-  it('should mark order as LOSE when no numbers match', async () => { ... });
-  it('should refund bet when draw result is a push/draw', async () => { ... });
-  it('should throw AppError when bet is not found', async () => { ... });
+  it('should mark order as REFUNDED when order is COMPLETED', async () => { ... });
+  it('should refund only the remaining amount when order is PARTIALLY_REFUNDED', async () => { ... });
+  it('should throw AppError when order is not found', async () => { ... });
 });
 ```
 
@@ -296,13 +305,12 @@ describe('SettlementService.settle', () => {
 
 | Module Type | Requirement |
 |:---|:---|
-| Balance mutations, settlements, debit/payout logic | **90%+ branch + statement coverage** |
+| Money / balance mutations, payments, refunds | **90%+ branch + statement coverage** |
 | API Routes (CRUD) | Minimum: 1 happy path + 1 error path |
 | Utilities (`lib/`) | All critical paths and edge cases |
 | Frontend UI Components | Interactive behaviors (clicks, inputs); visual-only is optional |
 
 ```bash
-# Check coverage report
 npm run test:coverage
 # Open: coverage/lcov-report/index.html
 ```
@@ -320,12 +328,14 @@ project/
 │   └── lib/
 │       └── encryption.test.js       ← Unit test: co-located
 └── tests/
+    ├── loadEnv.js
+    ├── setup.js
     └── integration/
         ├── auth.test.js              ← Integration: centralized
-        └── bet.test.js              ← Integration: centralized
+        └── orders.test.js            ← Integration: centralized
 ```
 
 - **Unit tests**: Co-located next to target files (or `__tests__/` subfolder)
 - **Integration tests**: Centralized under `tests/integration/`
-- Test files must use `.test.js` or `.spec.js` suffix
+- Test files must use `.test.js` or `.spec.js` suffix (pytest: `test_*.py`)
 - **CI rule**: Test failures block merging. `test.skip` is strictly prohibited in production branches.

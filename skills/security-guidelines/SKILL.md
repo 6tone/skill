@@ -1,6 +1,6 @@
 ---
 name: security-guidelines
-description: Apply security requirements covering input validation, data masking, secrets management, CORS, rate limiting, and session protection. Use when adding authentication flows, handling user-sensitive data, configuring CORS policies, or installing third-party packages.
+description: Apply security requirements covering input validation, data masking, secrets management, CORS, rate limiting, session protection, and SSRF. Use when adding authentication flows, handling user-sensitive data, configuring CORS policies, installing third-party packages, or writing code that fetches URLs (proxies, crawlers, webhooks).
 ---
 
 # Security — Security Guidelines
@@ -11,9 +11,29 @@ This document defines universal security requirements for all projects.
 
 ## 1. Input Validation & Injection Prevention
 
-- The backend must perform sanitization on all incoming inputs (e.g., filtering for XSS, SQL injection, NoSQL injection).
-- Immediately return a `400 Bad Request` if injection attempt patterns are detected; do not proceed with request processing.
-- Downstream services or APIs handle complex business validations; the backend acts as the primary safety perimeter.
+Validate by **allow-list schema**, not by hunting for "attack patterns". Blacklist filters miss encodings and break legitimate input.
+
+| Threat | Required defence | ❌ Not a defence |
+|:---|:---|:---|
+| Malformed / unexpected input | Validate every body, query and param against a schema (`zod`, `joi`, `pydantic`) at the route; reject with `400` and the failing field | Regex-scanning for `<script>` or `' OR 1=1` |
+| SQL injection | Parameterised queries / ORM query builders only | Escaping or stripping quotes by hand |
+| NoSQL injection | Schema-validate types (a string field must be a string) so `{ "$gt": "" }` objects never reach the query; enable `sanitizeFilter` (Mongoose) | Deleting keys that start with `$` after the fact |
+| XSS | Context-aware output encoding (framework templating, React escaping); never `innerHTML` / `dangerouslySetInnerHTML` with user data; CSP via `helmet` | Stripping tags from input |
+
+```js
+// ✅ Correct: schema validation at the route boundary
+const CreateOrderSchema = z.object({
+  productId: z.string().regex(/^p\d+$/),
+  quantity: z.number().int().min(1).max(100),
+});
+
+router.post('/orders', asyncHandler(async (req, res) => {
+  const input = CreateOrderSchema.parse(req.body); // throws → global handler → 400
+  res.json({ success: true, data: await OrderService.create(input) });
+}));
+```
+
+Business rules (stock, limits, ownership) are checked in the Service layer and fail with `422` (see the `logging` skill, Section 4).
 
 ---
 
@@ -85,30 +105,47 @@ app.use(cors()); // Defaults to allowing all origins
 Required for systems enforcing single active session per user account:
 
 **Backend Implementation**:
-- Upon login, generate a unique `sessionId` (UUID) and store it in Redis with the `userId` as key. Older sessions automatically expire.
+- Upon login, generate a unique `sessionId` (UUID) and store it in Redis with the `userId` as key. A new login overwrites it, so older sessions become invalid.
 - On each authenticated request, verify the incoming token's `sessionId` matches the Redis record. If not, return `401 AUTH_SESSION_KICKED`.
 
 **Frontend Implementation**:
-- The frontend Axios interceptor detects a `401 AUTH_SESSION_KICKED` response:
-  1. Clear the frontend `localStorage` tokens and user data.
+- The frontend `apiClient` interceptor detects a `401 AUTH_SESSION_KICKED` response:
+  1. Clear client-side user state (and any `localStorage` token, if the fallback in `architecture` 3-B-2 is used).
   2. Force a full page reload and redirect the user to the login page.
 
 ---
 
 ### 6-B. Stateless Proxy / BFF (HAS_DATABASE = false)
 
-> 📌 Do **not** use Redis session storage in stateless projects. Use the `X-Server-Id` header mechanism defined in the `architecture` skill, Section 3-B-3, instead.
-
-- The backend generates a unique `X-Server-Id` (UUID) upon startup and attaches it to all HTTP responses.
-- The frontend Axios interceptor monitors the `X-Server-Id` header.
-- On `X-Server-Id` mismatch or `401 Unauthorized`:
-  1. Clear the frontend `localStorage` tokens and user data.
-  2. Force a `window.location.reload()` to redirect to the login page.
+> 📌 Do **not** use Redis session storage in stateless projects. Use the `X-Server-Id` restart-detection mechanism in the `architecture` skill, Section 3-B-3 (single source of truth — not repeated here).
 
 ---
 
 ## 7. Package Security
 
 - Review monthly download numbers and last update times before installing packages to avoid deprecated libraries.
-- Periodically run `npm audit` to check for security vulnerabilities.
+- Periodically run `npm audit` (or `pip-audit`) to check for security vulnerabilities.
 - Keep production dependencies (`dependencies`) strictly separated from build utilities (`devDependencies`).
+- Commit the lockfile (`package-lock.json` / `pnpm-lock.yaml` / `poetry.lock`) and install with `npm ci` in CI.
+
+---
+
+## 8. Server-Side Request Forgery (SSRF)
+
+Any code that fetches a URL derived from input — BFF proxies, crawlers, webhooks, URL previews — can be turned against internal services.
+
+- **Allow-list destinations**: the proxy forwards only to the upstream base URL(s) in `.env`; a crawler fetches only hosts on its configured target list. Never pass a user-supplied full URL straight to `fetch` / `axios` / `requests`.
+- **Block internal ranges** after DNS resolution: `127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16` (incl. the cloud metadata endpoint `169.254.169.254`), `::1`, `fc00::/7`.
+- **Disable or re-check redirects**: a redirect can bounce an allowed host to an internal one.
+- **Only `http` / `https`**: reject `file:`, `gopher:`, `ftp:` and other schemes.
+- On AWS, require **IMDSv2** on instances so a single forged GET cannot read instance credentials.
+
+```js
+// ✅ Correct: fixed upstream, only the path comes from the request
+const UPSTREAM = new URL(process.env.UPSTREAM_BASE_URL);
+const target = new URL(req.params.path, UPSTREAM);
+if (target.origin !== UPSTREAM.origin) throw new AppError('SYSTEM_UPSTREAM_FORBIDDEN', 400);
+
+// ❌ Prohibited: fetching whatever URL the client sends
+await axios.get(req.query.url);
+```

@@ -1,6 +1,6 @@
 ---
 name: web-performance-audit
-description: Audit web application performance using Core Web Vitals metrics and identify actionable optimizations. Use when asked to improve page load speed, investigate performance regressions, audit Lighthouse scores, or optimize bundle size for a React frontend.
+description: Audit web application performance using Core Web Vitals metrics and identify actionable optimizations. Use when asked to improve page load speed, investigate performance regressions, audit Lighthouse scores, or optimize bundle size for a frontend (React, Vue, Angular, Svelte).
 ---
 
 # Web Performance Audit — Frontend Performance Optimization
@@ -28,15 +28,21 @@ Phase 1: Measure → Phase 2: Identify → Phase 3: Fix → Phase 4: Verify
 ### Run Lighthouse locally
 
 ```bash
-# Install if not available
-npm install -g lighthouse
-
-# Audit a running local dev server
-lighthouse http://localhost:3000 --output html --output-path ./lighthouse-report.html --view
-
-# Audit production URL
-lighthouse https://your-domain.com --output json --output-path ./lh-report.json
+# No global install (that is package management — Red zone). npx runs it on demand.
+# Write reports to the OS temp dir, never into the repo.
+npx lighthouse http://localhost:3000 --output html --output-path "${TMPDIR:-/tmp}/lighthouse-before.html" --view
 ```
+
+PowerShell: replace `"${TMPDIR:-/tmp}/..."` with `"$env:TEMP\lighthouse-before.html"`.
+
+### Auditing a deployed / production URL
+
+Running Lighthouse from the local machine against a deployed site is a request to production (`AGENTS.md` Hard Rule 5) and exposes the user's IP (Hard Rule 7). **Do not run it yourself.** Instead:
+
+1. Prefer [PageSpeed Insights](https://pagespeed.web.dev/) — the user pastes the URL, Google's servers run the audit.
+2. Or give the user the `npx lighthouse <url> ...` command to run after confirming the VPN.
+
+Delete local report files once their numbers are recorded.
 
 ### Key metrics to record
 
@@ -71,9 +77,11 @@ npx vite-bundle-visualizer
 npx webpack-bundle-analyzer stats.json
 # Generate stats: webpack --profile --json > stats.json
 
-# Create React App
+# Any bundler that emits source maps (incl. legacy Create React App builds)
 npx source-map-explorer 'build/static/js/*.js'
 ```
+
+> Building first (`npm run build`) is a Red-zone command in `AGENTS.md` — ask before running it.
 
 **Look for:**
 - Single chunks > 500KB (should be code-split)
@@ -127,12 +135,16 @@ const worker = new Worker('./heavy-compute.js');
 
 ### Fix CLS (Layout Shift)
 
+```html
+<!-- Always set the intrinsic width + height: the browser derives the aspect ratio and reserves space -->
+<img src="/hero.webp" width="1600" height="900" alt="Hero" />
+```
+
 ```css
-/* Always define width + height on images */
+/* Keep images responsive without losing the reserved ratio */
 img {
-  width: 100%;
+  max-width: 100%;
   height: auto;
-  aspect-ratio: 16 / 9; /* Reserve space before load */
 }
 
 /* Reserve space for dynamic content (ads, embeds) */
@@ -144,14 +156,15 @@ img {
 ### Fix TTFB (Server Response Time)
 
 ```js
-// Backend: Add response caching for read-heavy APIs
-const cache = new Map();
-router.get('/api/games', asyncHandler(async (req, res) => {
-  if (cache.has('games')) return res.json(cache.get('games'));
-  const games = await GameService.getAll();
-  cache.set('games', games);
-  setTimeout(() => cache.delete('games'), 60_000); // 1 min TTL
-  res.json(games);
+// Backend: Add response caching for read-heavy, non-user-specific APIs
+const TTL_MS = 60_000;
+let productsCache = { data: null, expiresAt: 0 };
+
+router.get('/api/products', asyncHandler(async (req, res) => {
+  if (Date.now() < productsCache.expiresAt) return res.json(productsCache.data);
+  const products = await ProductService.getAll();
+  productsCache = { data: products, expiresAt: Date.now() + TTL_MS };
+  res.json(products);
 }));
 ```
 
@@ -180,8 +193,8 @@ import { debounce } from 'lodash-es';
 ## 6. Phase 4: Verify Improvements
 
 ```bash
-# Re-run Lighthouse after fixes
-lighthouse http://localhost:3000 --output html --output-path ./lighthouse-after.html --view
+# Re-run Lighthouse after fixes (same settings as the baseline)
+npx lighthouse http://localhost:3000 --output html --output-path "${TMPDIR:-/tmp}/lighthouse-after.html" --view
 
 # Compare before vs after scores
 # Document delta for PR description

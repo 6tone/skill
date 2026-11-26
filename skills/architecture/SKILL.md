@@ -43,7 +43,7 @@ Different rules apply based on the project's `HAS_DATABASE` value (declared in `
 
 #### 3-A-3. Schema Error Handling (Development Phase)
 If a schema configuration error causes subsequent write failures during development or testing:
-- The AI **must prioritize proposing "Drop the collection/table and recreate it"**.
+- The AI **must prioritize proposing "Drop the collection/table and recreate it"** — only on a local development or `*_test` database, and only after the user approves (dropping is Red zone). Never on shared, staging or production databases: those need a reviewed migration.
 - **Strictly Prohibited**: Autonomously writing complex migration scripts or data-patching loops to fix schema errors during the development phase. Keep the database clean.
 
 ---
@@ -63,15 +63,24 @@ Applicable to BFF (Backend For Frontend) or API Proxy projects.
 - **Allowed**: Limited in-memory caching for high-frequency, non-sensitive read APIs. Do not store user-sensitive data across requests.
 
 #### 3-B-2. Token & State Management
-- Authentication tokens should preferably be stored in **HttpOnly cookies** (resistant to XSS attacks). Use **`localStorage`** only when cookie-based auth is not feasible (e.g., strict cross-domain scenarios with no cookie support).
-- The frontend Axios interceptor injects the `Authorization: Bearer <token>` header.
-- The backend proxy **forwards requests verbatim** without modifying token payloads.
+
+Pick **one** mode per project and record it in `AGENTS.md` Section 2. The two modes are mutually exclusive — JavaScript cannot read an HttpOnly cookie, so it cannot also put that token in a header.
+
+| | Mode A — HttpOnly cookie (preferred) | Mode B — `Authorization` header (fallback) |
+|:---|:---|:---|
+| When | Frontend and BFF share a site (same domain or subdomain) | Cookies impossible (strict cross-site, non-browser clients) |
+| Where the token lives | `HttpOnly; Secure; SameSite=Lax` cookie set by the BFF | Memory (preferred) or `localStorage` |
+| Frontend `apiClient` | `withCredentials: true`; never touches the token | Injects `Authorization: Bearer <token>` |
+| BFF | Reads the cookie and sets `Authorization` on the upstream call | Forwards the header verbatim |
+| Extra requirement | CSRF protection (`SameSite` + CSRF token on state-changing requests) | Strict CSP — any XSS can steal the token |
+
+- In both modes the BFF **does not modify token payloads**.
 
 #### 3-B-3. Backend Restart Detection (Session Exclusivity)
 - The backend generates a unique `X-Server-Id` (UUID) upon startup and attaches it to all HTTP responses.
-- The frontend Axios interceptor monitors the `X-Server-Id` header.
+- The frontend `apiClient` interceptor monitors the `X-Server-Id` header.
 - On `X-Server-Id` mismatch or `401 Unauthorized`:
-  1. Clear the frontend `localStorage` tokens and user data.
+  1. Clear client-side user state (Mode B: also the stored token; Mode A: call the BFF logout route to clear the cookie).
   2. Force a `window.location.reload()` to redirect to the login page.
 
 ---
@@ -82,11 +91,11 @@ Applicable to BFF (Backend For Frontend) or API Proxy projects.
 - If a matching utility exists: Reuse it via import. Duplication is strictly prohibited.
 - If it does not exist: You may create it in the appropriate utilities directory.
 
-Common helpers that must not be duplicated:
-- Time formatting (`getISOTime`, `getMidNight`)
-- Async flow control (`asyncForEach`, `sleep`)
-- Encryption (`aesEncrypt`)
-- Database type check (`typeCheck`)
+Helper categories that are most often duplicated — search for these before writing a new one:
+- Date / time formatting and time-zone conversion
+- Async flow control (sleep, retry, concurrency limits)
+- Encryption / hashing
+- Type and input checks
 
 ---
 

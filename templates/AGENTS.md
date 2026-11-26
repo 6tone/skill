@@ -43,7 +43,9 @@
 
 ## 2. Project-Specific Rules
 
-[Domain rules every task must respect, e.g. time zone, money representation, invariants. Delete this placeholder when filled.]
+[Domain rules every task must respect, e.g. time zone, money representation, invariants, auth token mode (`architecture` skill 3-B-2). Delete this placeholder when filled.]
+
+**Network targets** (Hard Rule 7 — never contact from the local machine without asking): [crawl target domains, this project's own domains, origin / server IPs. Write `None` if the project has none.]
 
 ---
 
@@ -51,7 +53,7 @@
 
 | Zone | Covers | Obligation |
 |:---|:---|:---|
-| 🔴 Red | Architecture changes (new top-level dirs, framework changes), DB schema changes, package install/remove, destructive commands, `.env` / docker / CI config changes | Propose the plan, then **wait for explicit approval** before acting |
+| 🔴 Red | Architecture changes (new top-level dirs, framework changes), DB schema changes, package install/remove, destructive commands, `.env` / docker / CI config changes, local connections to restricted sites (Hard Rule 7) | Propose the plan, then **wait for explicit approval** before acting |
 | 🟡 Yellow | Business logic (`services/`, `routes/`), API endpoints, DB query logic | Proceed, then present a change summary with key diffs before moving on |
 | 🟢 Green | UI/CSS, typos, non-side-effect logs, docs and comments | Proceed, report in one sentence |
 
@@ -64,12 +66,13 @@
 
 ## 4. Hard Rules (No Exceptions)
 
-1. **No autonomous git writes**: never `git add`, `git commit`, `git push` without an explicit user instruction. Never `git add .` / `git add -A`, `git push --force`, `git reset --hard`, `git branch -D`.
+1. **No autonomous git writes**: never `git add`, `git commit`, `git push` without an explicit user instruction. Never `git add .` / `-A` / `--all`, `git commit -a`, `git push --force` / `--force-with-lease`, `git reset --hard`, `git branch -D`. Ask before `git clean`, `git restore`, `git checkout -- <path>` (they discard uncommitted work).
 2. **No autonomous package management**: never `npm install` / `uninstall` / `update` without approval.
 3. **No secrets in code**: keys, passwords and secret URLs come from `.env`; keep `.env.example` with blank values.
 4. **Never modify or delete** `.git/`, `.env`, `.vscode/`. No `rm -rf` / `Remove-Item -Recurse -Force` outside `node_modules` without listing targets and getting confirmation.
 5. **No production access** from the terminal: no direct production DB writes, no requests to production APIs, no `curl | bash`.
 6. **No new top-level directories** without approval.
+7. **Protect the user's real IP**: never connect from the local machine (curl, wget, `Invoke-WebRequest`, WebFetch, browser tools, scripts, network-hitting tests) to a site that is sensitive or illegal in Taiwan, restricts Taiwan IPs, is a project network target (Section 2), or is small / unknown. Ask first with host, command and purpose, and act only after the user confirms the VPN is on. Mainstream big-company sites (GitHub, Google, AWS, Cloudflare, npm, PyPI, Microsoft, Anthropic) are exempt. When unsure, ask.
 
 Details and command tables: the `danger-zone` skill.
 
