@@ -1,6 +1,6 @@
 ---
 name: danger-zone
-description: Restrict AI terminal, file system, git, database, and outbound network operations to prevent irreversible damage and real-IP exposure. Use when the AI is about to execute any package management command, file deletion, git operation, database write in production environments, or a local request (curl, WebFetch, browser, script) to an external site.
+description: Restrict AI terminal, file system, git, database, and outbound network operations to prevent irreversible damage and real-IP exposure. Use when the AI is about to execute any package management command, file deletion, git operation, database write in production environments, or a local request (curl, ssh, WebFetch, browser, script) to an external site.
 ---
 
 # Danger Zone — Danger Zone Rules
@@ -94,31 +94,36 @@ The following read-only git commands may be executed autonomously without user a
 - Prohibited from using terminal commands to connect directly to any **production API** endpoint (including your own project's production backend) to test or mutate data.
 - Testing should use Postman, local dev servers, or structured integration tests, rather than raw terminal `curl` requests sent to production.
 
-### 6.2 Real-IP Protection (Ask Before Connecting)
+### 6.2 Real-IP Protection (Notify Before Connecting)
 
-Every request the AI starts from the **local machine** is seen by the destination with the user's real IP. The user hides it with a VPN and needs time to turn it on.
+Every request the AI starts from the **user's computer** is seen by the destination with the user's real IP. The user decides whether to turn on a VPN first, and needs a moment to do it.
 
-**Covers every way of connecting**: `curl` / `wget` / `curl.exe`, `Invoke-WebRequest` / `iwr` / `Invoke-RestMethod` / `irm`, WebFetch, browser tools, `node` / `python` scripts, and tests that send real HTTP requests.
+**Where this applies**: only when the agent runs on the user's own computer. In a cloud session, on a remote host or in CI, no notice is needed — but say which machine the request leaves from.
+
+**Covers every way of connecting**: `curl` / `wget` / `curl.exe`, `Invoke-WebRequest` / `iwr` / `Invoke-RestMethod` / `irm`, `ssh` / `scp` / `rsync`, WebFetch, browser tools, `node` / `python` scripts, and tests that send real HTTP requests.
 
 | Destination | Action |
 |:---|:---|
-| Mainstream big-company sites: GitHub, Google, AWS, Cloudflare, npm / pnpm registry, PyPI, Microsoft, Anthropic, MDN, official docs | ✅ Allowed without asking |
-| Sites sensitive or illegal in Taiwan: gambling, adult, piracy, unlicensed finance / crypto platforms | 🛑 Ask first |
-| Sites that block or restrict Taiwan IPs (geo-restricted services) | 🛑 Ask first |
-| Project network targets: crawl targets, the project's own domains, origin / server IPs (listed in `AGENTS.md` Section 2) | 🛑 Ask first, even if the site looks legitimate |
-| Small or unknown sites whose nature is unclear | 🛑 Ask first — treat as sensitive |
+| Websites and content run by reputable companies themselves: GitHub, Google, AWS, Cloudflare, npm registry, PyPI, Microsoft, Anthropic, MDN, official docs | ✅ No notice |
+| Own servers listed in `AGENTS.md` Section 2 (ssh / scp / rsync for admin and diagnosis) | ✅ No notice |
+| Sites sensitive or illegal in Taiwan: gambling, adult, piracy, unlicensed finance / crypto platforms | 🔔 Notify and wait |
+| Sites that block or restrict Taiwan IPs (geo-restricted services) | 🔔 Notify and wait |
+| Network targets listed in `AGENTS.md` Section 2: crawl targets and their origin IPs, the project's public domains | 🔔 Notify and wait, even if the site looks legitimate |
+| Small or unknown sites whose nature is unclear | 🔔 Notify and wait — treat as sensitive |
 
-**How to ask**: state the host, the exact command and why it is needed, then wait. Proceed only after the user confirms the VPN is on (e.g. "VPN 已開"). The confirmation covers that request only, unless the user explicitly extends it to the rest of the session.
+**Reputation belongs to whoever runs the site, not to its host.** A third-party site behind Cloudflare, on AWS / S3 / Vercel, or on GitHub Pages (`*.github.io`) is judged by its owner. Hosting on a big company's cloud or CDN does not exempt it.
 
-**Diagnosing a project target** — prefer, in order:
+**How to notify**: state the host, the exact command and why it is needed, remind the user to check whether the VPN should be on, then wait for their reply. Proceed once they give the go-ahead (e.g. 「好了」「VPN 已開」「不用開」). The go-ahead covers that request only, unless the user explicitly extends it to the rest of the session.
 
-1. Run it **on the project's server** (e.g. the AWS host) so the target sees the server's IP, as it does for normal crawling.
-2. Write out the command for the user to run themselves after turning on the VPN.
-3. Run it locally only after the user confirms the VPN is on.
+**Diagnosing a network target** — prefer, in order:
+
+1. Run it **on an own server** from Section 2 (e.g. the AWS host) — ssh there needs no notice, and the target sees the server's IP, as it does for normal crawling.
+2. Write out the command for the user to run themselves.
+3. Run it locally after notifying and getting the go-ahead.
 
 **Never**:
 
-- Use `--resolve` / `Host` header tricks or `/cdn-cgi/trace` against a target from the local machine without asking — they hit the origin or CDN directly and land in its access logs.
+- Use `--resolve` / `Host` header tricks or `/cdn-cgi/trace` against a target from the user's computer without notice — they hit the origin or CDN directly and land in its access logs.
 - Check the VPN by asking an external "what is my IP" service — that request is itself a leak. Ask the user instead.
 
-> Enforcement: `curl` / `wget` / `Invoke-WebRequest` / `Invoke-RestMethod` are `ask` rules in `.claude/settings.json`; WebFetch is pre-allowed only for big-company doc domains. These cannot tell a sensitive site from a safe one — the judgement above is still required.
+> Enforcement: `curl` / `wget` / `Invoke-WebRequest` / `Invoke-RestMethod` / `ssh` / `scp` / `rsync` are `ask` rules in `.claude/settings.json`, so the permission prompt also appears for own servers — a rule cannot tell hosts apart. WebFetch is pre-allowed only for big-company doc domains; browser tools have no rule. The judgement above is still required.

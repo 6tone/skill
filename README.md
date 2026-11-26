@@ -84,9 +84,9 @@ Some rules protect the machine, not a project — e.g. Hard Rule 7 (never expose
 | File | Holds |
 |:---|:---|
 | `~/.claude/CLAUDE.md` | The rule text (loaded in every session) |
-| `~/.claude/settings.json` | The `ask` rules for `curl` / `wget` / `Invoke-WebRequest` / `Invoke-RestMethod` |
+| `~/.claude/settings.json` | The `ask` rules for `curl` / `wget` / `Invoke-WebRequest` / `Invoke-RestMethod` / `ssh` / `scp` / `rsync` |
 
-Antigravity has no user-level equivalent: keep the rule in each project's `AGENTS.md` and add `curl` / `wget` / `Invoke-WebRequest` to its terminal deny list.
+Antigravity has no user-level equivalent: keep the rule in each project's `AGENTS.md` and add `curl` / `wget` / `Invoke-WebRequest` / `ssh` to its terminal deny list.
 
 ---
 

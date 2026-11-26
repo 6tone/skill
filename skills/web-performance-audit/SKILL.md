@@ -40,7 +40,7 @@ PowerShell: replace `"${TMPDIR:-/tmp}/..."` with `"$env:TEMP\lighthouse-before.h
 Running Lighthouse from the local machine against a deployed site is a request to production (`AGENTS.md` Hard Rule 5) and exposes the user's IP (Hard Rule 7). **Do not run it yourself.** Instead:
 
 1. Prefer [PageSpeed Insights](https://pagespeed.web.dev/) — the user pastes the URL, Google's servers run the audit.
-2. Or give the user the `npx lighthouse <url> ...` command to run after confirming the VPN.
+2. Or give the user the `npx lighthouse <url> ...` command to run themselves, reminding them to check whether the VPN should be on.
 
 Delete local report files once their numbers are recorded.
 
