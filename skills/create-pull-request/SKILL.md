@@ -1,6 +1,6 @@
 ---
 name: create-pull-request
-description: Push the current branch and open a GitHub pull request or GitLab merge request with a Commitizen title and structured body, after the user confirms. Use when the user has commits ready and asks to "open a PR", "submit for review", "push and PR" or "開 PR".
+description: Push the current branch and open a GitHub pull request or GitLab merge request with a Commitizen title and structured body, after the user confirms. Use when the user has commits ready and asks to "open a PR", "submit for review", "push and PR" or "開 PR" — or just to "push" (push only, then ask about a PR).
 ---
 
 # Create Pull Request — PR Workflow
@@ -11,18 +11,21 @@ description: Push the current branch and open a GitHub pull request or GitLab me
 
 **Wait for explicit intent before executing any push or PR command.**
 
-Common trigger expressions:
-- "open a PR", "submit for review", "push and PR", "prepare PR", "create pull request", "開 PR", "發 MR"
-- After a `git commit`, if the user says "push" — treat this as PR intent and confirm
+| The user says | Flow |
+|:---|:---|
+| "open a PR", "submit for review", "push and PR", "prepare PR", "create pull request", "開 PR", "發 MR" | Full PR flow (Sections 2–9) |
+| "push" on its own | **Push only** (Section 3). Pushing does not mean opening a PR — afterwards ask once: "要開 PR 嗎？" |
 
 ---
 
 ## 2. Pre-flight Checks (Run in Order)
 
 ```bash
-# Step 1: Current branch — must NOT be the default branch
+# Step 1: Current branch
 git branch --show-current
-# If it is main/master (or the default branch from Step 2) → STOP. Ask which branch to use.
+# On main/master (or the default branch from Step 2):
+#   PR flow   → STOP. A PR needs a feature branch; ask which branch to use.
+#   Push only → ask "要直接 push 到 <branch> 嗎？" and push only after the user agrees.
 
 # Step 2: Default branch of the remote (the PR base)
 git remote set-head origin --auto     # refreshes origin/HEAD (one fetch to the git host)
@@ -43,6 +46,8 @@ git status --short
 ---
 
 ## 3. Push to Remote
+
+**Push only**: run pre-flight Steps 1, 3 and 4, show the branch and the commits that will be pushed, ask "Confirm push?", and push after the user agrees. If the branch already has an open PR, say that the push will update it.
 
 ```bash
 # First push of this branch: set upstream
@@ -230,7 +235,8 @@ rm "$body_file"
 |:---|:---|
 | `git push -f` to resolve conflicts | Report conflict, ask user to resolve |
 | Auto-push without confirmation | Always confirm before push |
-| Push directly to the default branch | Ensure a feature branch is active |
+| Push to the default branch without asking | Ask first; a PR always needs a feature branch |
+| Treat "push" as "open a PR" | Push only, then ask whether to open a PR |
 | Hardcode `--base main` | Use the default branch found in pre-flight Step 2 |
 | Write the PR body file inside the repo | Use the OS temp dir and delete it |
 | Skip pre-flight checks | Always run Steps 1-4 first |
