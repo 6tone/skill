@@ -136,7 +136,7 @@ Every request the AI starts from the **user's computer** is seen by the destinat
 
 ### 6.3 Remote Shells (Never)
 
-The user handles servers and host environments. The agent never runs `ssh`, `scp`, `rsync`, `sftp` or any other remote login or copy (including cloud CLI sessions such as `aws ssm start-session`) — not for diagnosis, deploys or "just a quick look".
+The user handles servers and host environments. The agent never runs `ssh`, `scp`, `sftp`, `rsync` or any other remote login or copy — including their `.exe` forms, PuTTY tools (`plink`, `pscp`, `psftp`) and cloud CLI sessions (`aws ssm start-session`, `gcloud compute ssh`, `az ssh`) — not for diagnosis, deploys or "just a quick look".
 
 When a step has to happen on a server:
 

@@ -17,12 +17,12 @@ Rules in `AGENTS.md` are requests; permission rules are enforced by Claude Code 
 
 | List | Covers |
 |:---|:---|
-| `deny` | Force push (flag in any position, `+refspec`), staging everything (`git add .` / `-A` / `--all`, `git commit -a`), reading or editing `.env` files (any folder), editing `.vscode/`, remote shells of Hard Rule 8 (`ssh`, `scp`, `sftp`, `rsync`) |
+| `deny` | Force push (flag in any position, `+refspec`), staging everything (`git add .` / `-A` / `--all`, `git commit -a`), reading or editing `.env` files (any folder), editing `.vscode/`, every remote shell of Hard Rule 8 (`ssh`, `scp`, `sftp`, `rsync`, their `.exe` forms, `plink` / `pscp` / `psftp`, `aws ssm start-session`, `gcloud compute ssh`, `az ssh`) |
 | `ask` | Other git writes, `git reset --hard` / `git branch -D` / `git clean` / `git restore` / `git checkout .` / `git stash drop` / `clear`, the npm and pnpm install families (incl. `pnpm dlx`) and builds, `rm -rf` / `Remove-Item`, and the network commands of Hard Rule 7 (`curl`, `wget`, `Invoke-WebRequest`, `Invoke-RestMethod`) |
 | `allow` | WebFetch for big-company documentation domains |
 
 - A rule cannot tell hosts apart: `curl` to a test endpoint still shows the permission prompt.
-- The `deny` on `ssh` / `scp` / `rsync` only stops the agent; your own terminal is not affected.
+- The `deny` on remote shells only stops the agent; your own terminal is not affected.
 - `Read` / `Edit` deny rules cover Claude Code's file tools. Shell commands such as `cat .env` are only partly covered by the `Bash(...)` / `PowerShell(...)` rules.
 - **Not yet verified** against the current Claude Code permission docs: `**/.env` patterns, `*` in the middle of a rule, and whether `Bash(npm i *)` also matches a bare `npm i` (the file lists bare forms separately to be safe).
 
@@ -40,7 +40,15 @@ Claude Code loads user-level files in every session, including folders that neve
   "permissions": {
     "deny": [
       "Bash(ssh *)", "Bash(scp *)", "Bash(sftp *)", "Bash(rsync *)",
-      "PowerShell(ssh *)", "PowerShell(scp *)", "PowerShell(sftp *)", "PowerShell(rsync *)"
+      "Bash(ssh.exe *)", "Bash(scp.exe *)", "Bash(sftp.exe *)",
+      "Bash(plink *)", "Bash(plink.exe *)", "Bash(pscp *)", "Bash(pscp.exe *)",
+      "Bash(psftp *)", "Bash(psftp.exe *)",
+      "Bash(aws ssm start-session *)", "Bash(gcloud compute ssh *)", "Bash(az ssh *)",
+      "PowerShell(ssh *)", "PowerShell(scp *)", "PowerShell(sftp *)", "PowerShell(rsync *)",
+      "PowerShell(ssh.exe *)", "PowerShell(scp.exe *)", "PowerShell(sftp.exe *)",
+      "PowerShell(plink *)", "PowerShell(plink.exe *)", "PowerShell(pscp *)", "PowerShell(pscp.exe *)",
+      "PowerShell(psftp *)", "PowerShell(psftp.exe *)",
+      "PowerShell(aws ssm start-session *)", "PowerShell(gcloud compute ssh *)", "PowerShell(az ssh *)"
     ],
     "ask": [
       "Bash(curl *)", "Bash(curl.exe *)", "Bash(wget *)",

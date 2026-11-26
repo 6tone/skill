@@ -18,7 +18,7 @@ The pack has no project-level permission file for Antigravity. Add these command
 | Packages and builds | `npm install`, `npm i`, `npm ci`, `npm add`, `npm uninstall`, `npm update`, `npm run build`, `pnpm install`, `pnpm i`, `pnpm add`, `pnpm remove`, `pnpm update`, `pnpm dlx`, `pnpm build` |
 | Deletion | `rm -rf`, `Remove-Item` |
 | Network (Hard Rule 7) | `curl`, `curl.exe`, `wget`, `Invoke-WebRequest`, `iwr`, `Invoke-RestMethod`, `irm` |
-| Remote shells (Hard Rule 8 — the agent never runs these) | `ssh`, `scp`, `sftp`, `rsync` |
+| Remote shells (Hard Rule 8 — the agent never runs these) | `ssh`, `scp`, `sftp`, `rsync`, `ssh.exe`, `scp.exe`, `sftp.exe`, `plink`, `pscp`, `psftp`, `aws ssm start-session`, `gcloud compute ssh`, `az ssh` |
 
 ## Machine-wide rules
 
