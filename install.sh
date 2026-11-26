@@ -75,9 +75,14 @@ copy_if_missing() {  # $1 = source file, $2 = destination relative to target; se
 }
 
 # Rules files keep one quoted rule per line, e.g.   "Bash(git push*--force*)",
-# A rule counts as present anywhere in the project's file (a project may move it on purpose).
+# A template "deny" rule must be in the project's deny list too: a rule the pack tightened
+# (e.g. ask -> deny) is reported until the project moves it. Any other rule counts as present
+# in any list, so a project may make it stricter on purpose.
 show_missing_rules() {  # $1 = template, $2 = project file, $3 = label
-  local missing="" list="" line rule
+  local missing="" list="" line rule hay all deny
+  all="$(cat "$2")"
+  # The deny array only, whether the file is pretty-printed or on one line
+  deny="$(tr '\r\n' '  ' < "$2" | grep -o '"deny"[[:space:]]*:[[:space:]]*\[[^]]*\]' || true)"
   while IFS= read -r line || [ -n "$line" ]; do
     line="${line%$'\r'}"
     case "$line" in
@@ -88,7 +93,8 @@ show_missing_rules() {  # $1 = template, $2 = project file, $3 = label
       *'"'*'('*')"'*)
         rule="${line#*\"}"
         rule="${rule%\"*}"
-        grep -qF "\"$rule\"" "$2" || missing="$missing  $list"$'\t'"$rule"$'\n'
+        if [ "$list" = deny ]; then hay="$deny"; else hay="$all"; fi
+        grep -qF -- "\"$rule\"" <<< "$hay" || missing="$missing  $list"$'\t'"$rule"$'\n'
         ;;
     esac
   done < "$1"

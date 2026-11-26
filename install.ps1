@@ -76,16 +76,25 @@ function Copy-IfMissing([string]$From, [string]$RelTo) {
 }
 
 # Rules files keep one quoted rule per line, e.g.   "Bash(git push*--force*)",
-# A rule counts as present anywhere in the project's file (a project may move it on purpose).
+# A template "deny" rule must be in the project's deny list too: a rule the pack tightened
+# (e.g. ask -> deny) is reported until the project moves it. Any other rule counts as present
+# in any list, so a project may make it stricter on purpose.
 function Show-MissingRules([string]$Template, [string]$ProjectFile, [string]$RelTo) {
   $have = [IO.File]::ReadAllText($ProjectFile)
+  $deny = $null
+  try { $deny = @((ConvertFrom-Json $have).permissions.deny) } catch { }
   $list = ''
   $missing = @()
   foreach ($line in [IO.File]::ReadAllLines($Template)) {
     if ($line -match '^\s*"(\w+)"\s*:\s*\[') { $list = $Matches[1]; continue }
     if ($line -match '^\s*"([^"]*\([^"]*\))"\s*,?\s*$') {
       $rule = $Matches[1]
-      if (-not $have.Contains('"' + $rule + '"')) { $missing += "  $list`t$rule" }
+      if ($list -eq 'deny' -and $null -ne $deny) {
+        $present = $deny -ccontains $rule
+      } else {
+        $present = $have.Contains('"' + $rule + '"')
+      }
+      if (-not $present) { $missing += "  $list`t$rule" }
     }
   }
   if ($missing.Count -gt 0) {

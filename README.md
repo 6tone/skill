@@ -83,7 +83,7 @@ After the first install, fill in every `[...]` placeholder in `AGENTS.md` and `d
 Install never overwrites project files, so rule changes in `templates/` or `adapters/` do **not** reach existing projects. Re-running install tells you when a project is behind:
 
 - **`AGENTS.md`** — the template carries a `<!-- pack-template: vX.Y -->` marker. If the project's marker differs (or is missing), install warns; read the Version History rows since that version, merge the rules by hand, then update the project's marker.
-- **Adapter rules files** (e.g. `.claude/settings.json`) — install lists every template rule the project's file does not contain, with its list (`allow` / `deny` / `ask`). A rule found in any list counts as present.
+- **Adapter rules files** (e.g. `.claude/settings.json`) — install lists every template rule the project's file does not contain, with its list (`allow` / `deny` / `ask`). A template `deny` rule counts as present only in the project's `deny` list, so a rule the pack tightened (e.g. moved from `ask` to `deny`) keeps being reported until you move it. Any other rule counts as present in any list — a project may make it stricter on purpose.
 - **Required lines** (e.g. `@AGENTS.md` in `CLAUDE.md`) — install warns when one is missing.
 
 To see the full text differences, diff the template against the project's copy:
