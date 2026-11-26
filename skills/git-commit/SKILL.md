@@ -116,7 +116,7 @@ rm "$msg_file"
 
 > `$'...\n...'` (ANSI-C quoting) works only in bash/zsh — PowerShell passes it literally. Do not use it in instructions meant for both shells.
 
-**No trailers allowed**: Do not append `Co-Authored-By: Claude ...` or any AI signature lines to the commit message.
+**No trailers allowed**: Do not append an AI tool's signature in any form — `Co-Authored-By: <AI tool or model>`, "Generated with …", or similar lines — even if the tool adds one by default.
 
 ---
 
@@ -151,7 +151,7 @@ docs(api): 更新訂單查詢 API 的 response 欄位定義
 |:---|:---|
 | Run `git add .` or `git commit -a` autonomously | Commit only what is already staged. |
 | Describe unstaged files in the commit body | Ignore unstaged files completely; analyze `git diff --cached` only. |
-| Append `Co-Authored-By: Claude ...` | Keep commit messages strictly in Commitizen format with no trailers. |
+| Append `Co-Authored-By: <AI tool>` or "Generated with …" | Keep commit messages strictly in Commitizen format with no trailers. |
 | Shell-specific quoting tricks for multi-line messages | Single line → `-m`; with body → temp file + `git commit -F` (Section 5). |
 | Commit immediately upon vague user feedback | Wait for explicit confirmation keywords. |
 | Treat "done" / "wrap up" as a commit request | Ask once, or do nothing. |

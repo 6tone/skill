@@ -1,6 +1,6 @@
 ---
 name: danger-zone
-description: Restrict AI terminal, file system, git, database, and outbound network operations to prevent irreversible damage and real-IP exposure. Use when the AI is about to execute any package management command, file deletion, git operation, database write in production environments, or a local request (curl, ssh, WebFetch, browser, script) to an external site.
+description: Restrict AI terminal, file system, git, database, and outbound network operations to prevent irreversible damage and real-IP exposure. Use when the AI is about to execute any package management command, file deletion, git operation, database write in production environments, or a local request (curl, ssh, web fetch, browser, script) to an external site.
 ---
 
 # Danger Zone — Danger Zone Rules
@@ -102,11 +102,11 @@ Every request the AI starts from the **user's computer** is seen by the destinat
 
 **Where this applies**: only when the agent runs on the user's own computer. In a cloud session, on a remote host or in CI, no notice is needed — but say which machine the request leaves from.
 
-**Covers every way of connecting**: `curl` / `wget` / `curl.exe`, `Invoke-WebRequest` / `iwr` / `Invoke-RestMethod` / `irm`, `ssh` / `scp` / `rsync`, WebFetch, browser tools, `node` / `python` scripts, and tests that send real HTTP requests.
+**Covers every way of connecting**: `curl` / `wget` / `curl.exe`, `Invoke-WebRequest` / `iwr` / `Invoke-RestMethod` / `irm`, `ssh` / `scp` / `rsync`, web-fetch tools, browser tools, `node` / `python` scripts, and tests that send real HTTP requests.
 
 | Destination | Action |
 |:---|:---|
-| Websites and content run by reputable companies themselves: GitHub, Google, AWS, Cloudflare, npm registry, PyPI, Microsoft, Anthropic, MDN, official docs | ✅ No notice |
+| Websites and content run by reputable companies themselves: e.g. GitHub, Google, AWS, Cloudflare, npm registry, PyPI, Microsoft, OpenAI, Anthropic, MDN, official docs | ✅ No notice |
 | Own servers listed in `AGENTS.md` Section 2 (ssh / scp / rsync for admin and diagnosis) | ✅ No notice |
 | Sites sensitive or illegal in Taiwan: gambling, adult, piracy, unlicensed finance / crypto platforms | 🔔 Notify and wait |
 | Sites that block or restrict Taiwan IPs (geo-restricted services) | 🔔 Notify and wait |
@@ -128,4 +128,4 @@ Every request the AI starts from the **user's computer** is seen by the destinat
 - Use `--resolve` / `Host` header tricks or `/cdn-cgi/trace` against a target from the user's computer without notice — they hit the origin or CDN directly and land in its access logs.
 - Check the VPN by asking an external "what is my IP" service — that request is itself a leak. Ask the user instead.
 
-> Enforcement: `curl` / `wget` / `Invoke-WebRequest` / `Invoke-RestMethod` / `ssh` / `scp` / `rsync` are `ask` rules in `.claude/settings.json`, so the permission prompt also appears for own servers — a rule cannot tell hosts apart. WebFetch is pre-allowed only for big-company doc domains; browser tools have no rule. The judgement above is still required.
+> Enforcement depends on the tool. Where it supports permission rules or a terminal deny list, its adapter in the skill pack makes `curl` / `wget` / `Invoke-WebRequest` / `Invoke-RestMethod` / `ssh` / `scp` / `rsync` ask first — so the prompt also appears for own servers, since a rule cannot tell hosts apart. Web-fetch and browser tools are usually not covered. The judgement above is always required.

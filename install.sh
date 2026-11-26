@@ -1,99 +1,170 @@
 #!/usr/bin/env bash
-# Install the shared AI skill pack into a project for Claude Code and Antigravity.
+# Install the shared AI skill pack into a project.
 #
-#   Pack-owned:    skills/* -> <target>/.claude/skills and <target>/.agents/skills
-#                  (same-name skills are replaced; re-run to upgrade)
-#   Project-owned: AGENTS.md, CLAUDE.md, docs/glossary.md, .claude/settings.json
-#                  (copied from templates/ only when missing; never overwritten;
-#                  when they exist, install reports a pack-template version mismatch
-#                  in AGENTS.md and template permission rules missing from settings.json)
+#   Core (every tool): skills/* -> <target>/.agents/skills (same-name skills are replaced;
+#                      re-run to upgrade); templates/AGENTS.md -> AGENTS.md and
+#                      templates/glossary.md -> docs/glossary.md (only when missing)
+#   Adapters:          adapters/<tool>/install.txt adds what one AI tool needs. Every
+#                      adapter is applied unless --tools names a subset.
+#   Existing project files are never edited. Install reports when they are behind:
+#   a pack-template version mismatch in AGENTS.md, template rules missing from an
+#   adapter's rules file, and a missing required line.
 #
-# Usage: bash path/to/skill-pack/install.sh [target-dir]   (default: current directory)
+# Usage: bash path/to/skill-pack/install.sh [target-dir] [--tools claude-code,antigravity]
 set -euo pipefail
 
 pack="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-target="$(cd "${1:-.}" && pwd)"
+
+target_arg="."
+tools=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --tools)   tools="${2:?--tools needs a comma-separated list}"; shift 2 ;;
+    --tools=*) tools="${1#--tools=}"; shift ;;
+    *)         target_arg="$1"; shift ;;
+  esac
+done
+target="$(cd "$target_arg" && pwd)"
 
 if [ "$target" = "$pack" ]; then
   echo "Target is the skill pack itself. Run from the project root or pass the project root." >&2
   exit 1
 fi
 
-# Pack-owned skills: replace on every install
-for root in "$target/.claude/skills" "$target/.agents/skills"; do
+# Adapters to apply
+available=""
+for d in "$pack"/adapters/*/; do
+  [ -d "$d" ] && available="$available $(basename "$d")"
+done
+[ -n "$tools" ] || tools="$(echo $available | tr ' ' ',')"
+selected=""
+IFS=',' read -r -a requested <<< "$tools"
+for t in "${requested[@]}"; do
+  t="$(echo "$t" | tr -d '[:space:]')"
+  [ -n "$t" ] || continue
+  case " $available " in
+    *" $t "*) selected="$selected $t" ;;
+    *) echo "Unknown tool '$t'. Available adapters:$available" >&2; exit 1 ;;
+  esac
+done
+
+install_skills() {  # $1 = destination dir relative to target
+  local root="$target/$1" count=0 skill name
   mkdir -p "$root"
-  count=0
   for skill in "$pack"/skills/*/; do
     name="$(basename "$skill")"
     rm -rf "${root:?}/$name"
     cp -R "$skill" "$root/$name"
     count=$((count + 1))
   done
-  echo "skills  -> $root ($count skills)"
-done
+  echo "skills  -> $1 ($count skills)"
+}
 
-# Project-owned files: copy only when missing
-existing="|"
-copy_if_missing() {
-  local from="$pack/templates/$1" to="$target/$2"
+existed=0
+copy_if_missing() {  # $1 = source file, $2 = destination relative to target; sets existed
+  local to="$target/$2"
   if [ -e "$to" ]; then
     echo "skip    $2 (already exists)"
-    existing="$existing$2|"
+    existed=1
     return
   fi
   mkdir -p "$(dirname "$to")"
-  cp "$from" "$to"
+  cp "$1" "$to"
   echo "added   $2"
+  existed=0
 }
 
-copy_if_missing AGENTS.md AGENTS.md
-copy_if_missing CLAUDE.md CLAUDE.md
-copy_if_missing glossary.md docs/glossary.md
-copy_if_missing claude-settings.json .claude/settings.json
+# Rules files keep one quoted rule per line, e.g.   "Bash(git push*--force*)",
+# A rule counts as present anywhere in the project's file (a project may move it on purpose).
+show_missing_rules() {  # $1 = template, $2 = project file, $3 = label
+  local missing="" list="" line rule
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    case "$line" in
+      *'": ['*)
+        list="${line#*\"}"
+        list="${list%%\"*}"
+        ;;
+      *'"'*'('*')"'*)
+        rule="${line#*\"}"
+        rule="${rule%\"*}"
+        grep -qF "\"$rule\"" "$2" || missing="$missing  $list"$'\t'"$rule"$'\n'
+        ;;
+    esac
+  done < "$1"
+  if [ -n "$missing" ]; then
+    echo "WARNING: $3 lacks rules from the current template. Add the ones you want:" >&2
+    printf '%s' "$missing" >&2
+  fi
+}
 
-# Claude Code reads CLAUDE.md instead of AGENTS.md when a CLAUDE.md exists
-if ! grep -q '^@AGENTS\.md' "$target/CLAUDE.md"; then
-  echo "WARNING: CLAUDE.md does not import AGENTS.md. Add a line '@AGENTS.md' or Claude Code will not load the shared rules." >&2
-fi
-
-# Existing project-owned files: report what the current templates add (never edit them)
 template_version() {
   { grep -o 'pack-template: *v[0-9.]*' "$1" || true; } | head -n 1 | sed 's/.*: *//'
 }
 
-case "$existing" in *"|AGENTS.md|"*)
+trim() { sed 's/^[[:space:]]*//; s/[[:space:]]*$//'; }
+
+# Core: every tool
+install_skills .agents/skills
+copy_if_missing "$pack/templates/AGENTS.md" AGENTS.md
+agents_existed=$existed
+copy_if_missing "$pack/templates/glossary.md" docs/glossary.md
+
+# Adapters
+notes=""
+for tool in $selected; do
+  dir="$pack/adapters/$tool"
+  manifest="$dir/install.txt"
+  [ -f "$manifest" ] || continue
+  echo "adapter $tool"
+  while IFS= read -r raw || [ -n "$raw" ]; do
+    line="$(printf '%s' "${raw%$'\r'}" | trim)"
+    case "$line" in ''|'#'*) continue ;; esac
+    action="${line%%[[:space:]]*}"
+    rest="$(printf '%s' "${line#"$action"}" | trim)"
+    a1="${rest%%[[:space:]]*}"
+    a2="$(printf '%s' "${rest#"$a1"}" | trim)"
+    case "$action" in
+      skills)
+        install_skills "$a1"
+        ;;
+      file)
+        copy_if_missing "$dir/$a1" "$a2"
+        ;;
+      rules)
+        copy_if_missing "$dir/$a1" "$a2"
+        if [ "$existed" = 1 ]; then show_missing_rules "$dir/$a1" "$target/$a2" "$a2"; fi
+        ;;
+      require-line)
+        # Line must start with $a2; a UTF-8 BOM or CRLF line ending does not count against it
+        if [ -f "$target/$a1" ] && LC_ALL=C awk -v p="$a2" \
+             'NR == 1 { sub(/^\357\273\277/, "") } { sub(/\r$/, "") } index($0, p) == 1 { found = 1 } END { exit !found }' \
+             "$target/$a1"; then
+          :
+        else
+          echo "WARNING: $a1 has no line starting with '$a2'. The $tool adapter needs it." >&2
+        fi
+        ;;
+      note)
+        notes="$notes[$tool] $rest"$'\n'
+        ;;
+      *)
+        echo "Unknown action '$action' in $manifest" >&2
+        exit 1
+        ;;
+    esac
+  done < "$manifest"
+done
+
+# Existing AGENTS.md: compare the template version marker
+if [ "$agents_existed" = 1 ]; then
   pack_ver="$(template_version "$pack/templates/AGENTS.md")"
   proj_ver="$(template_version "$target/AGENTS.md")"
   if [ "$proj_ver" != "$pack_ver" ]; then
     echo "WARNING: AGENTS.md was made from template ${proj_ver:-unknown (no pack-template marker)}; the pack template is $pack_ver. Read README -> Version History, merge the new rules by hand, then update the pack-template marker." >&2
   fi
-;; esac
-
-case "$existing" in *"|.claude/settings.json|"*)
-  # The template keeps one rule per line; a rule counts as present anywhere in the
-  # project's file (a project may have moved it to another list on purpose).
-  missing=""
-  list=""
-  while IFS= read -r line || [ -n "$line" ]; do
-    line="${line%$'\r'}"
-    case "$line" in
-      *'"allow": ['*) list=allow ;;
-      *'"deny": ['*)  list=deny ;;
-      *'"ask": ['*)   list=ask ;;
-      *'"'*'('*')"'*)
-        rule="${line#*\"}"
-        rule="${rule%\"*}"
-        if ! grep -qF "\"$rule\"" "$target/.claude/settings.json"; then
-          missing="$missing  $list"$'\t'"$rule"$'\n'
-        fi
-        ;;
-    esac
-  done < "$pack/templates/claude-settings.json"
-  if [ -n "$missing" ]; then
-    echo "WARNING: .claude/settings.json lacks rules from the current template. Add the ones you want:" >&2
-    printf '%s' "$missing" >&2
-  fi
-;; esac
+fi
 
 echo
+if [ -n "$notes" ]; then printf '%s' "$notes" | sed 's/^/Note: /'; fi
 echo "Next: fill in the [placeholders] in AGENTS.md and docs/glossary.md."

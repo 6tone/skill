@@ -1,39 +1,56 @@
 <#
 .SYNOPSIS
-  Install the shared AI skill pack into a project for Claude Code and Antigravity.
+  Install the shared AI skill pack into a project.
 
 .DESCRIPTION
-  - Pack-owned: skills/* is copied to <Target>/.claude/skills and <Target>/.agents/skills.
-    Skills with the same name are replaced, so re-run this script to upgrade.
-  - Project-owned: AGENTS.md, CLAUDE.md, docs/glossary.md and .claude/settings.json are
-    copied from templates/ only when they do not exist yet. They are never overwritten.
-    When they already exist, install reports what the current templates add:
-    a pack-template version mismatch in AGENTS.md, and template permission rules
-    missing from .claude/settings.json.
+  Core (every tool):
+    - skills/* is copied to <Target>/.agents/skills. Skills with the same name are
+      replaced, so re-run this script to upgrade.
+    - templates/AGENTS.md -> AGENTS.md and templates/glossary.md -> docs/glossary.md,
+      only when they do not exist yet.
+  Adapters (adapters/<tool>/install.txt) add what one AI tool needs: a second skills
+  folder, an entry file, a permission rules file, reminders. Every adapter is applied
+  unless -Tools names a subset.
+  Existing project files are never edited. Install reports when they are behind:
+  a pack-template version mismatch in AGENTS.md, template rules missing from an
+  adapter's rules file, and a missing required line.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File C:\path\to\skill-pack\install.ps1 -Target C:\path\to\project
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File C:\path\to\skill-pack\install.ps1 -Target . -Tools claude-code,antigravity
 #>
 param(
-  [string]$Target = (Get-Location).Path
+  [string]$Target = (Get-Location).Path,
+  [string[]]$Tools
 )
 
 $ErrorActionPreference = 'Stop'
 $Pack = $PSScriptRoot
-$Target = (Resolve-Path -LiteralPath $Target).Path
+
+# -Target "C:\proj\" reaches the script as C:\proj" (the backslash escapes the quote)
+$Target = $Target.Trim().TrimEnd('"')
+$Target = (Resolve-Path -LiteralPath $Target).Path.TrimEnd('\')
 
 if ($Target -eq $Pack) {
   throw "Target is the skill pack itself. Run from the project root or pass -Target <project root>."
 }
 
-# Pack-owned skills: replace on every install
-$skills = Get-ChildItem -LiteralPath (Join-Path $Pack 'skills') -Directory
-$skillRoots = @(
-  (Join-Path $Target '.claude\skills'),
-  (Join-Path $Target '.agents\skills')
-)
+# Adapters to apply. With -File, "-Tools a,b" arrives as one string: split it.
+$available = @(Get-ChildItem -LiteralPath (Join-Path $Pack 'adapters') -Directory | ForEach-Object { $_.Name })
+if (-not $Tools) { $Tools = $available }
+$Tools = @($Tools | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+foreach ($tool in $Tools) {
+  if ($available -notcontains $tool) {
+    throw "Unknown tool '$tool'. Available adapters: $($available -join ', ')"
+  }
+}
 
-foreach ($root in $skillRoots) {
+$skills = @(Get-ChildItem -LiteralPath (Join-Path $Pack 'skills') -Directory)
+
+function Install-Skills([string]$RelDir) {
+  $root = Join-Path $Target $RelDir
   New-Item -ItemType Directory -Force -Path $root | Out-Null
   foreach ($skill in $skills) {
     $dest = Join-Path $root $skill.Name
@@ -42,45 +59,99 @@ foreach ($root in $skillRoots) {
     }
     Copy-Item -LiteralPath $skill.FullName -Destination $dest -Recurse
   }
-  Write-Host "skills  -> $root ($($skills.Count) skills)"
+  Write-Host "skills  -> $RelDir ($($skills.Count) skills)"
 }
 
-# Project-owned files: copy only when missing
-$templates = @(
-  @{ From = 'AGENTS.md';            To = 'AGENTS.md' },
-  @{ From = 'CLAUDE.md';            To = 'CLAUDE.md' },
-  @{ From = 'glossary.md';          To = 'docs\glossary.md' },
-  @{ From = 'claude-settings.json'; To = '.claude\settings.json' }
-)
-
-$existing = @()
-foreach ($t in $templates) {
-  $dest = Join-Path $Target $t.To
+# Returns $true when the destination already existed (and was left untouched)
+function Copy-IfMissing([string]$From, [string]$RelTo) {
+  $dest = Join-Path $Target $RelTo
   if (Test-Path -LiteralPath $dest) {
-    Write-Host "skip    $($t.To) (already exists)"
-    $existing += $t.To
-    continue
+    Write-Host "skip    $RelTo (already exists)"
+    return $true
   }
   New-Item -ItemType Directory -Force -Path (Split-Path $dest -Parent) | Out-Null
-  Copy-Item -LiteralPath (Join-Path $Pack "templates\$($t.From)") -Destination $dest
-  Write-Host "added   $($t.To)"
+  Copy-Item -LiteralPath $From -Destination $dest
+  Write-Host "added   $RelTo"
+  return $false
 }
 
-# Claude Code reads CLAUDE.md instead of AGENTS.md when a CLAUDE.md exists
-$claudeMd = Join-Path $Target 'CLAUDE.md'
-if (-not (Select-String -LiteralPath $claudeMd -Pattern '^@AGENTS\.md' -Quiet)) {
-  Write-Warning "CLAUDE.md does not import AGENTS.md. Add a line '@AGENTS.md' or Claude Code will not load the shared rules."
+# Rules files keep one quoted rule per line, e.g.   "Bash(git push*--force*)",
+# A rule counts as present anywhere in the project's file (a project may move it on purpose).
+function Show-MissingRules([string]$Template, [string]$ProjectFile, [string]$RelTo) {
+  $have = [IO.File]::ReadAllText($ProjectFile)
+  $list = ''
+  $missing = @()
+  foreach ($line in [IO.File]::ReadAllLines($Template)) {
+    if ($line -match '^\s*"(\w+)"\s*:\s*\[') { $list = $Matches[1]; continue }
+    if ($line -match '^\s*"([^"]*\([^"]*\))"\s*,?\s*$') {
+      $rule = $Matches[1]
+      if (-not $have.Contains('"' + $rule + '"')) { $missing += "  $list`t$rule" }
+    }
+  }
+  if ($missing.Count -gt 0) {
+    Write-Warning "$RelTo lacks $($missing.Count) rule(s) from the current template. Add the ones you want:"
+    $missing | ForEach-Object { Write-Host $_ }
+  }
 }
 
-# Existing project-owned files: report what the current templates add (never edit them)
 function Get-TemplateVersion([string]$Path) {
   $m = Select-String -LiteralPath $Path -Pattern 'pack-template:\s*(v[0-9.]+)' | Select-Object -First 1
   if ($m) { return $m.Matches[0].Groups[1].Value }
   return $null
 }
 
-if ($existing -contains 'AGENTS.md') {
-  $packVer = Get-TemplateVersion (Join-Path $Pack 'templates\AGENTS.md')
+# Core: every tool
+Install-Skills '.agents/skills'
+$agentsExisted = Copy-IfMissing (Join-Path $Pack 'templates/AGENTS.md') 'AGENTS.md'
+[void](Copy-IfMissing (Join-Path $Pack 'templates/glossary.md') 'docs/glossary.md')
+
+# Adapters
+$notes = @()
+foreach ($tool in $Tools) {
+  $dir = Join-Path $Pack "adapters/$tool"
+  $manifest = Join-Path $dir 'install.txt'
+  if (-not (Test-Path -LiteralPath $manifest)) { continue }
+  Write-Host "adapter $tool"
+  foreach ($raw in [IO.File]::ReadAllLines($manifest)) {
+    $line = $raw.Trim()
+    if (-not $line -or $line.StartsWith('#')) { continue }
+    $parts = $line -split '\s+', 3
+    $action = $parts[0]
+    switch ($action) {
+      'skills' {
+        Install-Skills $parts[1]
+      }
+      'file' {
+        [void](Copy-IfMissing (Join-Path $dir $parts[1]) $parts[2])
+      }
+      'rules' {
+        if (Copy-IfMissing (Join-Path $dir $parts[1]) $parts[2]) {
+          Show-MissingRules (Join-Path $dir $parts[1]) (Join-Path $Target $parts[2]) $parts[2]
+        }
+      }
+      'require-line' {
+        $file = Join-Path $Target $parts[1]
+        $found = $false
+        if (Test-Path -LiteralPath $file) {
+          $found = @([IO.File]::ReadAllLines($file) | Where-Object { $_.StartsWith($parts[2]) }).Count -gt 0
+        }
+        if (-not $found) {
+          Write-Warning "$($parts[1]) has no line starting with '$($parts[2])'. The $tool adapter needs it."
+        }
+      }
+      'note' {
+        $notes += "[$tool] " + $line.Substring(4).Trim()
+      }
+      default {
+        throw "Unknown action '$action' in $manifest"
+      }
+    }
+  }
+}
+
+# Existing AGENTS.md: compare the template version marker
+if ($agentsExisted) {
+  $packVer = Get-TemplateVersion (Join-Path $Pack 'templates/AGENTS.md')
   $projVer = Get-TemplateVersion (Join-Path $Target 'AGENTS.md')
   if ($projVer -ne $packVer) {
     $shown = if ($projVer) { $projVer } else { 'unknown (no pack-template marker)' }
@@ -88,31 +159,6 @@ if ($existing -contains 'AGENTS.md') {
   }
 }
 
-if ($existing -contains '.claude\settings.json') {
-  $tpl = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $Pack 'templates\claude-settings.json') | ConvertFrom-Json
-  $proj = $null
-  try {
-    $proj = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $Target '.claude\settings.json') | ConvertFrom-Json
-  } catch {
-    Write-Warning ".claude/settings.json is not valid JSON, so it cannot be compared with the template."
-  }
-  if ($proj) {
-    # A rule counts as present in any list: a project may have moved it on purpose
-    $have = @()
-    foreach ($list in 'allow', 'deny', 'ask') {
-      if ($proj.permissions.$list) { $have += $proj.permissions.$list }
-    }
-    $missing = @(foreach ($list in 'allow', 'deny', 'ask') {
-      foreach ($rule in $tpl.permissions.$list) {
-        if ($have -cnotcontains $rule) { "  $list`t$rule" }
-      }
-    })
-    if ($missing.Count -gt 0) {
-      Write-Warning ".claude/settings.json lacks $($missing.Count) rule(s) from the current template. Add the ones you want:"
-      $missing | ForEach-Object { Write-Host $_ }
-    }
-  }
-}
-
 Write-Host ''
+foreach ($n in $notes) { Write-Host "Note: $n" }
 Write-Host 'Next: fill in the [placeholders] in AGENTS.md and docs/glossary.md.'

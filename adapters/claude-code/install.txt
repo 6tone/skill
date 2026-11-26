@@ -1,0 +1,8 @@
+# Claude Code adapter, read by install.ps1 / install.sh.
+# Actions (README -> Adding an adapter):
+#   skills <dir> | file <src> <dest> | rules <src> <dest> | require-line <file> <text> | note <text>
+skills        .claude/skills
+file          CLAUDE.md       CLAUDE.md
+require-line  CLAUDE.md       @AGENTS.md
+rules         settings.json   .claude/settings.json
+note          Machine-wide rules: copy templates/machine-rules.md into ~/.claude/CLAUDE.md (adapters/claude-code/README.md).

@@ -1,32 +1,34 @@
-# 🏛️ Universal AI Skill Pack — Claude Code + Antigravity
+# 🏛️ Universal AI Skill Pack
 
-> **Design Principle**: Project-agnostic. The pack is never edited inside a project; each project declares its own facts in its root `AGENTS.md`.
-> **Format**: Every skill is a folder with a `SKILL.md` (YAML frontmatter `name` + `description`), following the [Agent Skills](https://agentskills.io) standard. Both Claude Code and Antigravity load skills on demand from their descriptions.
+> **Design Principles**
+> - **Project-agnostic**: the pack is never edited inside a project; each project declares its own facts in its root `AGENTS.md`.
+> - **Tool- and model-agnostic**: skills and templates name no AI tool or model. Everything tool-specific lives in an optional adapter under `adapters/<tool>/`.
+>
+> **Format**: every skill is a folder with a `SKILL.md` (YAML frontmatter `name` + `description`), following the [Agent Skills](https://agentskills.io) standard. Tools that support it load skills on demand from their descriptions; for other tools, `AGENTS.md` tells the agent where to open them.
 
 ---
 
 ## 📐 How It Fits Together
 
-| Layer | Lives in | Loaded | Owner |
+| Layer | Lives in the project at | Loaded | Owner |
 |:---|:---|:---|:---|
-| Always-on rules (project context, trust boundary, hard rules) | Project root `AGENTS.md` | Every turn | Project (from `templates/AGENTS.md`) |
-| Claude Code entry | Project root `CLAUDE.md` = `@AGENTS.md` | Every turn | Project |
-| Skills (workflows, standards) | `.claude/skills/<name>/` and `.agents/skills/<name>/` | On demand | **Pack** (copied by install) |
-| Glossary | `docs/glossary.md` | When an agent meets an unknown term | Project |
-| Hard enforcement (Claude Code) | `.claude/settings.json` permissions | Always | Project (from `templates/claude-settings.json`) |
+| Always-on rules (project context, trust boundary, hard rules) | `AGENTS.md` | Every turn | Project (from `templates/AGENTS.md`) |
+| Skills (workflows, standards) | `.agents/skills/<name>/SKILL.md` | On demand | **Pack** (copied by install) |
+| Glossary | `docs/glossary.md` | When an agent meets an unknown term | Project (from `templates/glossary.md`) |
+| Tool adapter (entry file, own skills folder, permission rules) | Depends on the tool — see its adapter | Depends on the tool | Project (from `adapters/<tool>/`) |
+| Machine-wide rules | The tool's user-level instructions | Every session on this machine | User (from `templates/machine-rules.md`) |
 
-### What each tool reads
+- Rules written in Markdown are requests, not guarantees. Anything that must never happen also belongs in the tool's own enforcement (permission rules, terminal deny list) — each adapter README says how.
+- Keep `AGENTS.md` short (target < 150 lines, 24KB at most): some tools truncate or follow long rule files poorly. Move task-specific material into skills.
 
-| | Claude Code | Antigravity |
-|:---|:---|:---|
-| Entry file | `CLAUDE.md` (imports `AGENTS.md`) | `AGENTS.md` |
-| Skills | `.claude/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` |
-| Hard enforcement | `.claude/settings.json` deny/ask rules | Terminal command allow/deny settings in the IDE |
+### Adapters
 
-- Claude Code reads `AGENTS.md` directly only when **no** `CLAUDE.md` / `CLAUDE.local.md` exists in the working directory or above it. The one-line `CLAUDE.md` makes loading reliable either way.
-- Claude Code never reads anything under `.agents/`, and Antigravity never reads `.claude/`. That is why skills are installed twice.
-- Antigravity truncates any rule file over **24KB**, and Claude Code adherence drops past ~200 lines. Keep `AGENTS.md` short; move task-specific material into skills.
-- Rules written in Markdown are requests, not guarantees. Put anything that must never happen into `.claude/settings.json` (Claude Code) and the Antigravity terminal policy.
+| Adapter | What it adds |
+|:---|:---|
+| [`claude-code`](adapters/claude-code/README.md) | `CLAUDE.md` = `@AGENTS.md`, a skills copy in `.claude/skills/`, `.claude/settings.json` permission rules |
+| [`antigravity`](adapters/antigravity/README.md) | Nothing to install (reads `AGENTS.md` and `.agents/skills/` natively); a terminal deny list to set in the IDE |
+
+Another tool: add an adapter (see **Adding an adapter** below) — `skills/` and `templates/` stay as they are.
 
 ---
 
@@ -35,18 +37,25 @@
 Keep this pack anywhere (e.g. `~/ai-skill-pack`), then run from the project root:
 
 ```powershell
-# Windows PowerShell
+# Windows PowerShell — all adapters
 powershell -ExecutionPolicy Bypass -File C:\path\to\ai-skill-pack\install.ps1 -Target .
+
+# Only some adapters
+powershell -ExecutionPolicy Bypass -File C:\path\to\ai-skill-pack\install.ps1 -Target . -Tools claude-code
 ```
 
 ```bash
-# macOS / Linux / Git Bash
+# macOS / Linux / Git Bash — all adapters
 bash ~/ai-skill-pack/install.sh .
+
+# Only some adapters
+bash ~/ai-skill-pack/install.sh . --tools claude-code,antigravity
 ```
 
-- **Skills** are replaced on every run → re-run to upgrade after changing the pack.
-- **Project files** (`AGENTS.md`, `CLAUDE.md`, `docs/glossary.md`, `.claude/settings.json`) are created only if missing and never overwritten. When they exist, install reports what the templates added since (see Upgrading below).
-- A skill deleted from the pack is **not** removed from projects; delete it there by hand.
+- **Core** (always): skills → `.agents/skills/`; `AGENTS.md`; `docs/glossary.md`.
+- **Adapters**: every adapter unless `-Tools` / `--tools` names a subset.
+- **Skills** are replaced on every run → re-run to upgrade after changing the pack. A skill deleted from the pack is **not** removed from projects; delete it there by hand.
+- **Project files** (`AGENTS.md`, `docs/glossary.md`, adapter files such as an entry file or a permission rules file) are created only if missing and never overwritten. When they exist, install reports what the templates added since (see Upgrading below).
 - Changes to skills are made and committed **in this pack's repo only**, never in a project.
 
 ### Keeping the pack out of the project's version control
@@ -56,42 +65,54 @@ Add this to the project's `.gitignore` so skill history stays in the pack's own 
 ```gitignore
 # the pack itself, if cloned inside the project
 .ai/
-# installed copies
-.claude/skills/
+# installed skills (core)
 .agents/
+# installed skills copies made by adapters (see each adapter README)
+.claude/skills/
 ```
 
 > `.gitignore` has no trailing comments — `# ...` must sit on its own line, or it becomes part of the pattern.
 
 Each clone of the project then needs one install run to get the skills back.
-`AGENTS.md`, `CLAUDE.md`, `docs/glossary.md` and `.claude/settings.json` hold project-specific content: commit them with the project, or ignore them too if the project should carry no agent files at all.
+`AGENTS.md`, `docs/glossary.md` and the adapter's project files hold project-specific content: commit them with the project, or ignore them too if the project should carry no agent files at all.
 
 After the first install, fill in every `[...]` placeholder in `AGENTS.md` and `docs/glossary.md`.
 
 ### Upgrading projects that were installed earlier
 
-Install never overwrites `AGENTS.md` or `.claude/settings.json`, so rule changes in `templates/` do **not** reach existing projects. Re-running install tells you when a project is behind:
+Install never overwrites project files, so rule changes in `templates/` or `adapters/` do **not** reach existing projects. Re-running install tells you when a project is behind:
 
 - **`AGENTS.md`** — the template carries a `<!-- pack-template: vX.Y -->` marker. If the project's marker differs (or is missing), install warns; read the Version History rows since that version, merge the rules by hand, then update the project's marker.
-- **`.claude/settings.json`** — install lists every template permission rule the project's file does not contain, with its list (`allow` / `deny` / `ask`). A rule found in any list counts as present.
+- **Adapter rules files** (e.g. `.claude/settings.json`) — install lists every template rule the project's file does not contain, with its list (`allow` / `deny` / `ask`). A rule found in any list counts as present.
+- **Required lines** (e.g. `@AGENTS.md` in `CLAUDE.md`) — install warns when one is missing.
 
 To see the full text differences, diff the template against the project's copy:
 
 ```bash
 git diff --no-index ~/ai-skill-pack/templates/AGENTS.md AGENTS.md
-git diff --no-index ~/ai-skill-pack/templates/claude-settings.json .claude/settings.json
+git diff --no-index ~/ai-skill-pack/adapters/claude-code/settings.json .claude/settings.json
 ```
 
 ### Machine-wide rules (user level)
 
-Some rules protect the machine, not a project — e.g. Hard Rule 7 (never expose the real IP to restricted sites). Put those in the **user-level** Claude Code files as well, so they apply in every folder, including projects that never ran install and this pack's own repo:
+Some rules protect the machine, not a project — e.g. Hard Rule 7 (never expose the real IP to restricted sites). `templates/machine-rules.md` holds them in tool-neutral form. Copy it into each AI tool's **user-level** instructions so it applies in every folder, including projects that never ran install and this pack's own repo. Where that file lives, and any matching user-level enforcement, is in each adapter README.
 
-| File | Holds |
+### Adding an adapter
+
+Create `adapters/<tool>/` with:
+
+- `README.md` — what the tool reads, what install adds, how to enforce the hard rules, where machine-wide rules go, tool notes (plan / summary features, length limits).
+- `install.txt` — one action per line (`#` starts a comment). Paths in the first argument are relative to the adapter folder, destinations relative to the project:
+
+| Action | Meaning |
 |:---|:---|
-| `~/.claude/CLAUDE.md` | The rule text (loaded in every session) |
-| `~/.claude/settings.json` | The `ask` rules for `curl` / `wget` / `Invoke-WebRequest` / `Invoke-RestMethod` / `ssh` / `scp` / `rsync` |
+| `skills <dir>` | Copy every pack skill into `<dir>/<name>/` (same-name skills replaced) — for tools that do not read `.agents/skills/` |
+| `file <src> <dest>` | Copy `<src>` to `<dest>` if `<dest>` is missing |
+| `rules <src> <dest>` | Like `file`; if `<dest>` exists, list the template's rules it lacks (one quoted rule per line in `<src>`) |
+| `require-line <file> <text>` | Warn if the project's `<file>` has no line starting with `<text>` |
+| `note <text>` | Print a reminder after install |
 
-Antigravity has no user-level equivalent: keep the rule in each project's `AGENTS.md` and add `curl` / `wget` / `Invoke-WebRequest` / `ssh` to its terminal deny list.
+Both `install.ps1` and `install.sh` read the same file; an unknown action stops the install.
 
 ---
 
@@ -101,13 +122,13 @@ Antigravity has no user-level equivalent: keep the rule in each project's `AGENT
 
 | Skill | Core Responsibility |
 |:---|:---|
-| `architecture` | Directory Rules, SoC, DB/No-DB Branches |
+| `architecture` | Directory Rules, SoC, DB/No-DB Branches, Deploy Version Consistency |
 | `coding-standards` | Layered Architecture, SRP, Naming, Error Handling |
-| `security-guidelines` | Data Masking, Secrets Management, CORS, Rate Limiting |
-| `danger-zone` | Prohibited Terminal / Git / DB Operations |
+| `security-guidelines` | Data Masking, Secrets Management, CORS, Rate Limiting, SSRF |
+| `danger-zone` | Prohibited Terminal / Git / DB Operations, Real-IP Protection |
 | `logging` | Log Levels, Structured JSON, PII Masking, Error Code Design |
 
-The trust boundary, approval keywords and working style (formerly `sop.md`) are always-on and live in `templates/AGENTS.md`.
+The trust boundary, approval keywords and working style are always-on and live in `templates/AGENTS.md`.
 
 ### 🟡 Workflows
 
@@ -119,7 +140,7 @@ The trust boundary, approval keywords and working style (formerly `sop.md`) are 
 | `ci-fix` | CI Log Diagnosis, Test/Lint/Build/Env Fixes |
 | `web-performance-audit` | Lighthouse / CWV Audit, Bundle Analysis, Fix Patterns |
 
-There is no routing index anymore: both tools show agents each skill's `description` and load the full `SKILL.md` when a task matches. A skill's `description` is therefore its trigger — keep it specific.
+There is no routing index: a skill's `description` is its trigger, so keep it specific. `AGENTS.md` Section 6 also lists every skill with when to use it, for tools that do not load skills by themselves.
 
 ---
 
@@ -127,16 +148,21 @@ There is no routing index anymore: both tools show agents each skill's `descript
 
 ```
 ai-skill-pack/
-├── CLAUDE.md                     ← rules for editing the pack itself (not installed)
+├── AGENTS.md                     ← rules for editing the pack itself (not installed)
+├── CLAUDE.md                     ← "@AGENTS.md" so Claude Code also reads those rules
 ├── README.md
-├── install.ps1 / install.sh
+├── install.ps1 / install.sh      ← core install + adapters
 ├── skills/
 │   └── <skill-name>/SKILL.md     ← name in frontmatter must match the folder name
-└── templates/
-    ├── AGENTS.md                 ← always-on rules + Project Context placeholders
-    ├── CLAUDE.md                 ← "@AGENTS.md"
-    ├── glossary.md               ← installed to docs/glossary.md
-    └── claude-settings.json      ← installed to .claude/settings.json
+├── templates/                    ← tool-neutral
+│   ├── AGENTS.md                 ← always-on rules + Project Context placeholders
+│   ├── glossary.md               ← installed to docs/glossary.md
+│   └── machine-rules.md          ← copied by hand into each tool's user-level instructions
+└── adapters/                     ← tool-specific, optional
+    └── <tool>/
+        ├── README.md
+        ├── install.txt           ← what install does for this tool
+        └── ...                   ← files it installs (e.g. claude-code: CLAUDE.md, settings.json)
 ```
 
 ---
@@ -149,3 +175,4 @@ ai-skill-pack/
 | v2.0 | 2026-10-16 | Restructured for Claude Code + Antigravity: skills moved to `skills/<name>/SKILL.md`; `sop.md` and `.cursorrules` merged into `templates/AGENTS.md`; INDEX routing replaced by native skill discovery; project placeholders moved to `AGENTS.md`; added install scripts and Claude Code permission template |
 | v2.1 | 2026-11-26 | Hard Rule 7 (real-IP protection) + danger-zone 6.2; testing guards against non-test DBs and blocks real network; SSRF + schema validation in security; auth token modes in architecture; cross-shell commit / PR commands; stricter git and `.env` permission rules; removed leftover `sop.md` / `INDEX.md`; user-level rules section |
 | v2.2 | 2026-11-26 | Hard Rule 7 changed from "ask and wait for VPN" to "notify, remind about the VPN, wait for the go-ahead"; own servers (ssh without notice) split from network targets in `AGENTS.md` Section 2; reputation judged by who runs a site, not its host; rule applies only on the user's computer. Unlisted changes default to Yellow; approval keywords scoped to the plan just proposed; `.env` never edited by the agent; secret values never printed; `git reset --hard` / `git branch -D` allowed after the user agrees (deny → ask); npm aliases, `npm ci` and `npx` of uninstalled packages need approval; `ssh` / `scp` / `rsync` are `ask` rules; `.env` deny rules cover subdirectories. Testing: one DB per Jest worker, name must end with `_test`. "push" alone means push only (then ask about a PR); pushing to the default branch allowed after the user agrees. Install reports a `pack-template` marker mismatch in `AGENTS.md` and template rules missing from `.claude/settings.json`. `X-Server-Id` restart detection replaced by a deploy version check (`architecture` 3-C, `X-App-Version` from `APP_VERSION`): one-release projects reject outdated clients with `409` and reload once, keeping the login; separate frontend teams only receive the version header |
+| v2.3 | 2026-11-26 | Tool- and model-agnostic: skills and `templates/` name no AI tool; tool-specific files moved to `adapters/<tool>/` (`claude-code`: `CLAUDE.md`, `settings.json` — formerly `templates/CLAUDE.md` and `templates/claude-settings.json`; `antigravity`: terminal deny list). `.agents/skills/` is the core skills location; adapters add tool-specific copies. Install applies all adapters by default, `-Tools` / `--tools` picks a subset; adapter actions declared in `install.txt`. New `templates/machine-rules.md` for user-level rules. Pack maintainer rules moved from `CLAUDE.md` to `AGENTS.md`. git-commit bans every AI tool's signature, not one tool's |

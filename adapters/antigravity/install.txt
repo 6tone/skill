@@ -1,0 +1,3 @@
+# Antigravity adapter, read by install.ps1 / install.sh.
+# Antigravity reads AGENTS.md and .agents/skills/ natively, so the core install already covers it.
+note  Terminal policy: add the command list in adapters/antigravity/README.md to the IDE's terminal deny list (once per machine).

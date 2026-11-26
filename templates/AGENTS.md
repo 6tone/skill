@@ -1,10 +1,10 @@
 # [PROJECT_NAME] — Agent Instructions
 
-> Loaded on every turn by Antigravity (natively) and Claude Code (through `CLAUDE.md` → `@AGENTS.md`).
+> Always-on instructions for any AI agent working in this project. Tools that read `AGENTS.md` load it directly; tools that use another entry file get a one-line pointer from their adapter in the skill pack.
 > Keep this file short (target < 150 lines, hard limit 24KB): anything needed only for some tasks belongs in a skill.
 > This file is owned by the project. Re-running the skill pack's install never overwrites it.
 
-<!-- pack-template: v2.2 — install warns when this differs from the pack's template. After merging a newer template by hand, update the version here. -->
+<!-- pack-template: v2.3 — install warns when this differs from the pack's template. After merging a newer template by hand, update the version here. -->
 
 ---
 
@@ -67,7 +67,7 @@
 - A keyword approves only the plan or action just proposed. A reply that adds a condition or asks a question ("好，那 X 呢？", "OK, but…") is **not** approval.
 - Vague replies ("sounds good", "maybe", "let me think", "in discussion") are **not** approval.
 - Approval is task-scoped; it never carries over to the next task.
-- **Where to put a plan**: Antigravity → an Implementation Plan artifact; Claude Code → plan mode, or a short plan in chat. Small tasks the user already specified need only a brief plan in chat.
+- **Where to put a plan**: in the tool's plan feature if it has one, otherwise a short plan in chat. Small tasks the user already specified need only a brief plan in chat.
 
 ---
 
@@ -79,7 +79,7 @@
 4. **Never modify or delete** `.git/`, `.env`, `.vscode/`. When `.env` needs a new key, give the user the exact line to add. No `rm -rf` / `Remove-Item -Recurse -Force` outside `node_modules` without listing targets and getting confirmation.
 5. **No production access** from the terminal: no direct production DB writes, no requests to production APIs, no `curl | bash`.
 6. **No new top-level directories** without approval.
-7. **Protect the user's real IP**: before connecting from the user's computer (curl, wget, `Invoke-WebRequest`, ssh, WebFetch, browser tools, scripts, network-hitting tests) to a site that is sensitive or illegal in Taiwan, restricts Taiwan IPs, is a network target (Section 2), or is small / unknown, tell the user the host, command and purpose, remind them to check whether the VPN should be on, and wait for their go-ahead. No notice is needed for websites and content run by reputable companies themselves (GitHub, Google, AWS, Cloudflare, npm, PyPI, Microsoft, Anthropic) or for the own servers in Section 2. A third-party site is judged by who runs it, not by its host or CDN. When the agent runs elsewhere (cloud session, remote host, CI), no notice is needed, but say which machine the request leaves from. When unsure, notify.
+7. **Protect the user's real IP**: before connecting from the user's computer (curl, wget, `Invoke-WebRequest`, ssh, web-fetch tools, browser tools, scripts, network-hitting tests) to a site that is sensitive or illegal in Taiwan, restricts Taiwan IPs, is a network target (Section 2), or is small / unknown, tell the user the host, command and purpose, remind them to check whether the VPN should be on, and wait for their go-ahead. No notice is needed for websites and content run by reputable companies themselves (e.g. GitHub, Google, AWS, Cloudflare, npm, PyPI, Microsoft, OpenAI, Anthropic) or for the own servers in Section 2. A third-party site is judged by who runs it, not by its host or CDN. When the agent runs elsewhere (cloud session, remote host, CI), no notice is needed, but say which machine the request leaves from. When unsure, notify.
 
 Details and command tables: the `danger-zone` skill.
 
@@ -91,13 +91,13 @@ Details and command tables: the `danger-zone` skill.
 - **Conciseness**: no pleasantries, flattery or unnecessary apologies. Conclusions and actions first.
 - **Do not guess**: for vague instructions, offer 2–3 implementation paths and let the user choose. Point out contradictions in a requirement instead of implementing them.
 - **Workspace cleanliness**: delete temporary scripts, dumps and scratch files as soon as they are no longer needed.
-- **Context management**: after finishing an independent feature module, suggest starting a new chat. On major completion, record changed files and key decisions (Antigravity → Walkthrough artifact; Claude Code → a summary in chat, or `docs/` when the decision should persist).
+- **Context management**: after finishing an independent feature module, suggest starting a new chat. On major completion, record changed files and key decisions — in the tool's summary or walkthrough feature if it has one, otherwise in chat; in `docs/` when the decision should persist.
 
 ---
 
 ## 6. Skills (Load on Demand)
 
-Installed into `.claude/skills/` (Claude Code) and `.agents/skills/` (Antigravity) from the shared skill pack.
+Installed by the shared skill pack into `.agents/skills/<name>/SKILL.md` (tools with their own skills folder get a copy there too). If your tool does not load skills by itself, open the matching `SKILL.md` before starting the task.
 **Do not edit them in this project**: change the pack and re-run its install script.
 
 | Skill | Use when |
