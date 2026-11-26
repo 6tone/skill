@@ -107,6 +107,8 @@ npx prettier --check "src/**/*.js"
 npx prettier --write "src/**/*.js"
 ```
 
+> If `prettier` (or the linter) is not in `devDependencies`, `npx` downloads it — ask first (`danger-zone`, Section 1).
+
 **After fixing**: keep formatting changes in their own commit. List the changed files and ask the user to stage them (or to approve `git add <listed files>`), then follow the `git-commit` skill, e.g. `chore(lint): 修正 ESLint 警告與 Prettier 格式`.
 
 > `git add -p` is interactive — an agent cannot drive it. Only the user runs it.

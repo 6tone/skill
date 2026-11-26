@@ -15,10 +15,12 @@ For any package management operations, the AI **must propose a plan first and wa
 
 | Prohibited Autonomous Command | Reason |
 |:---|:---|
-| `npm install <pkg>` | Mutates `package.json` and `node_modules` state |
-| `npm uninstall <pkg>` | May break existing system dependencies |
-| `npm update` | May introduce breaking version updates |
+| `npm install` / `npm i` / `npm add` (with or without `<pkg>`) | Mutates `package.json`, the lockfile and `node_modules` |
+| `npm ci` | Deletes and reinstalls `node_modules` |
+| `npm uninstall` / `npm un` / `npm remove` / `npm rm` | May break existing system dependencies |
+| `npm update` / `npm up` | May introduce breaking version updates |
 | `npm run build` | Generates build artifacts, impacting deployment |
+| `npx <pkg>` when `<pkg>` is not in the project's dependencies | npx downloads and runs third-party code. Check `package.json` first; `npx` for an installed package (e.g. `npx jest`) needs no approval. |
 
 ---
 
@@ -55,8 +57,8 @@ The following read-only git commands may be executed autonomously without user a
 |:---|:---|
 | Running **write** `git` commands autonomously | You must wait for explicit user instructions (e.g., "commit", "push") |
 | `git push -f` / `git push --force` / `--force-with-lease` (flag in any position) | Strictly Prohibited. Overwriting remote history causes team collaboration disasters. |
-| `git reset --hard` | Strictly Prohibited unless explicit user consent is given. Use `git stash` instead. |
-| `git branch -D <name>` | Prohibited from force-deleting branches without confirmation. |
+| `git reset --hard` | Ask first; run only after the user agrees to that command. Offer `git stash` as the safer option. |
+| `git branch -D <name>` | Ask first; run only after the user agrees. Name the branch and whether it has unmerged commits. |
 | `git add .` / `git add -A` / `git add --all` / `git commit -a` / `git commit -am` | Prohibited from staging all files autonomously. The user must select files to stage. |
 | `git clean -f` / `git checkout -- .` / `git restore .` | Prohibited: silently discards uncommitted work. List the files and ask. |
 

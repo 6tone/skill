@@ -56,11 +56,13 @@
 
 | Zone | Covers | Obligation |
 |:---|:---|:---|
-| 🔴 Red | Architecture changes (new top-level dirs, framework changes), DB schema changes, package install/remove, destructive commands, `.env` / docker / CI config changes, local connections that need notice (Hard Rule 7) | Propose the plan, then **wait for explicit approval** before acting |
+| 🔴 Red | Architecture changes (new top-level dirs, framework changes), DB schema changes, package install/remove, destructive commands, docker / CI config changes, local connections that need notice (Hard Rule 7) | Propose the plan, then **wait for explicit approval** before acting |
 | 🟡 Yellow | Business logic (`services/`, `routes/`), API endpoints, DB query logic | Proceed, then present a change summary with key diffs before moving on |
 | 🟢 Green | UI/CSS, typos, non-side-effect logs, docs and comments | Proceed, report in one sentence |
 
+- **Unlisted changes** default to 🟡 Yellow. Anything that affects money calculations or payment confirmation, access permissions, the handling of secrets, or has irreversible effects is 🔴 Red.
 - **Approval keywords** — Chinese: 同意, 施作, 開始, 動工, 好, 確認, 執行, 可以, 照做, 去做. English: OK, Approved, Yes, go, go ahead, proceed, do it, run it, execute, let's do it.
+- A keyword approves only the plan or action just proposed. A reply that adds a condition or asks a question ("好，那 X 呢？", "OK, but…") is **not** approval.
 - Vague replies ("sounds good", "maybe", "let me think", "in discussion") are **not** approval.
 - Approval is task-scoped; it never carries over to the next task.
 - **Where to put a plan**: Antigravity → an Implementation Plan artifact; Claude Code → plan mode, or a short plan in chat. Small tasks the user already specified need only a brief plan in chat.
@@ -69,10 +71,10 @@
 
 ## 4. Hard Rules (No Exceptions)
 
-1. **No autonomous git writes**: never `git add`, `git commit`, `git push` without an explicit user instruction. Never `git add .` / `-A` / `--all`, `git commit -a`, `git push --force` / `--force-with-lease`, `git reset --hard`, `git branch -D`. Ask before `git clean`, `git restore`, `git checkout -- <path>` (they discard uncommitted work).
-2. **No autonomous package management**: never `npm install` / `uninstall` / `update` without approval.
-3. **No secrets in code**: keys, passwords and secret URLs come from `.env`; keep `.env.example` with blank values.
-4. **Never modify or delete** `.git/`, `.env`, `.vscode/`. No `rm -rf` / `Remove-Item -Recurse -Force` outside `node_modules` without listing targets and getting confirmation.
+1. **No autonomous git writes**: never `git add`, `git commit`, `git push` without an explicit user instruction. Never `git add .` / `-A` / `--all`, `git commit -a`, `git push --force` / `--force-with-lease`. Ask, and run only after the user agrees, before `git reset --hard`, `git branch -D`, `git clean`, `git restore`, `git checkout -- <path>` (they discard work or history).
+2. **No autonomous package management**: never `npm install` / `npm i` / `npm ci` / `uninstall` / `update` without approval. `npx` a package the project has not installed only after asking (npx downloads and runs it).
+3. **No secrets in code or output**: keys, passwords and secret URLs come from `.env`; keep `.env.example` with blank values. Never print a secret value in chat, logs, commit messages or PR text — refer to it by variable name only.
+4. **Never modify or delete** `.git/`, `.env`, `.vscode/`. When `.env` needs a new key, give the user the exact line to add. No `rm -rf` / `Remove-Item -Recurse -Force` outside `node_modules` without listing targets and getting confirmation.
 5. **No production access** from the terminal: no direct production DB writes, no requests to production APIs, no `curl | bash`.
 6. **No new top-level directories** without approval.
 7. **Protect the user's real IP**: before connecting from the user's computer (curl, wget, `Invoke-WebRequest`, ssh, WebFetch, browser tools, scripts, network-hitting tests) to a site that is sensitive or illegal in Taiwan, restricts Taiwan IPs, is a network target (Section 2), or is small / unknown, tell the user the host, command and purpose, remind them to check whether the VPN should be on, and wait for their go-ahead. No notice is needed for websites and content run by reputable companies themselves (GitHub, Google, AWS, Cloudflare, npm, PyPI, Microsoft, Anthropic) or for the own servers in Section 2. A third-party site is judged by who runs it, not by its host or CDN. When the agent runs elsewhere (cloud session, remote host, CI), no notice is needed, but say which machine the request leaves from. When unsure, notify.

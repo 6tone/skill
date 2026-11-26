@@ -28,7 +28,8 @@ Phase 1: Measure → Phase 2: Identify → Phase 3: Fix → Phase 4: Verify
 ### Run Lighthouse locally
 
 ```bash
-# No global install (that is package management — Red zone). npx runs it on demand.
+# No global install (that is package management — Red zone).
+# If lighthouse is not in the project's devDependencies, npx downloads it: ask first (danger-zone, Section 1).
 # Write reports to the OS temp dir, never into the repo.
 npx lighthouse http://localhost:3000 --output html --output-path "${TMPDIR:-/tmp}/lighthouse-before.html" --view
 ```
