@@ -93,8 +93,8 @@ The following read-only git commands may be executed autonomously without user a
 
 ### 6.1 Production APIs
 
-- Prohibited from using terminal commands to connect directly to any **production API** endpoint (including your own project's production backend) to test or mutate data.
-- Testing should use Postman, local dev servers, or structured integration tests, rather than raw terminal `curl` requests sent to production.
+- Prohibited from connecting to any **production API** endpoint (including your own project's production backend) to test or mutate data — with any tool: terminal commands, scripts, web-fetch tools or browser tools.
+- Testing should use Postman, local dev servers, or structured integration tests, rather than requests sent to production.
 
 ### 6.2 Real-IP Protection (Notify Before Connecting)
 
@@ -115,7 +115,9 @@ Every request the AI starts from the **user's computer** is seen by the destinat
 
 **Reputation belongs to whoever runs the site, not to its host.** A third-party site behind Cloudflare, on AWS / S3 / Vercel, or on GitHub Pages (`*.github.io`) is judged by its owner. Hosting on a big company's cloud or CDN does not exempt it.
 
-**How to notify**: state the host, the exact command and why it is needed, remind the user to check whether the VPN should be on, then wait for their reply. Proceed once they give the go-ahead (e.g. 「好了」「VPN 已開」「不用開」). The go-ahead covers that request only, unless the user explicitly extends it to the rest of the session.
+**How to notify**: state the host, the exact command and why it is needed, remind the user to check whether the VPN should be on — and which exit region, if you know the site needs one (e.g. it blocks Taiwan) — then wait for their reply. Proceed once they give the go-ahead (e.g. 「好了」「VPN 已開」「不用開」). The go-ahead covers that request only, unless the user explicitly extends it to the rest of the session.
+
+**When the target blocks the request** (403, 429, CAPTCHA, region block): stop and report what happened. Do not retry, and do not change IP, proxy, VPN region or user agent on your own — the user decides the next step.
 
 **Diagnosing a network target** — prefer, in order:
 
