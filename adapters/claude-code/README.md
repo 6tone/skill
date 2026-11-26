@@ -17,14 +17,24 @@ Rules in `AGENTS.md` are requests; permission rules are enforced by Claude Code 
 
 | List | Covers |
 |:---|:---|
-| `deny` | Force push (flag in any position, `+refspec`), staging everything (`git add .` / `-A` / `--all`, `git commit -a`), reading or editing `.env` files (any folder), editing `.vscode/`, every remote shell of Hard Rule 8 (`ssh`, `scp`, `sftp`, `rsync`, their `.exe` forms, `plink` / `pscp` / `psftp`, `aws ssm start-session`, `gcloud compute ssh`, `az ssh`) |
-| `ask` | Other git writes, `git reset --hard` / `git branch -D` / `git clean` / `git restore` / `git checkout .` / `git stash drop` / `clear`, the npm and pnpm install families (incl. `pnpm dlx`) and builds, `rm -rf` / `Remove-Item`, and the network commands of Hard Rule 7 (`curl`, `wget`, `Invoke-WebRequest`, `Invoke-RestMethod`) |
+| `deny` | Force push (flag in any position, `+refspec`), staging everything (`git add .` / `-A` / `--all`, `git commit -a`), reading or editing `.env` / `.env.*` in any folder (except `.env.example` and `.env.test`), editing `.vscode/`, every remote shell of Hard Rule 8 (`ssh`, `scp`, `sftp`, `rsync`, their `.exe` forms, `plink` / `pscp` / `psftp`, `aws ssm start-session`, `gcloud compute ssh`, `az ssh`) |
+| `ask` | Other git writes, `git reset --hard` / `git branch -D` / `git clean` / `git restore` / `git checkout .` / `git stash drop` / `clear`, `git -C` / `git -c` (they slip past `git push *`-style rules), the npm / pnpm / yarn / pip / bun install families and one-off runners (`pnpm dlx`, `yarn dlx`, `pipx run`, `bunx`), builds, recursive `rm` / `Remove-Item`, and the network commands of Hard Rule 7 (`curl`, `wget`, `Invoke-WebRequest`, `Invoke-RestMethod`) |
 | `allow` | WebFetch for big-company documentation domains |
 
 - A rule cannot tell hosts apart: `curl` to a test endpoint still shows the permission prompt.
 - The `deny` on remote shells only stops the agent; your own terminal is not affected.
-- `Read` / `Edit` deny rules cover Claude Code's file tools. Shell commands such as `cat .env` are only partly covered by the `Bash(...)` / `PowerShell(...)` rules.
-- **Not yet verified** against the current Claude Code permission docs: `**/.env` patterns, `*` in the middle of a rule, and whether `Bash(npm i *)` also matches a bare `npm i` (the file lists bare forms separately to be safe).
+- `npx` is not in the file on purpose: running an installed package (`npx jest`) needs no approval, and a rule cannot tell installed from not installed. The text rule in `AGENTS.md` Rule 2 covers it.
+
+### How the rules match
+
+Checked against the [Claude Code permission docs](https://code.claude.com/docs/en/permissions) on 2026-11-26:
+
+- **Precedence**: deny, then ask, then allow — the first match wins, and a deny at any settings level cannot be allowed elsewhere.
+- **Paths** (`Read` / `Edit`) follow gitignore syntax. A bare name or `**/` matches at any depth, so `Read(**/.env)` also covers the project root. A deny or ask pattern starting with `!` carves paths out of the earlier rules in the same list — that is how `.env.example` and `.env.test` stay usable.
+- **Wildcards** (`Bash` / `PowerShell`): `*` may appear anywhere. A space before a trailing `*` matters (`Bash(ls *)` does not match `lsof`), and a trailing ` *` that is the rule's only wildcard also matches the bare command — the bare entries such as `Bash(npm i)` are redundant but harmless.
+- **Shell reads**: `Read` deny rules also apply to `cat`, `head`, `tail`, `sed`, `tee` and redirections in Bash commands Claude Code can analyse, but not to `grep -r` or to scripts (Python, Node) that read files themselves. For OS-level enforcement, enable the sandbox and turn off its unsandboxed retry.
+- **PowerShell** rules are case-insensitive and canonicalize aliases: `PowerShell(Remove-Item *)` also covers `rm`, `del`, `ri`.
+- **Compound commands** (`&&`, `;`, `|`, …) are split and each part is checked. A command prefix such as `git -C dir push` is not matched by `Bash(git push *)` — hence the `git -C` / `git -c` ask rules.
 
 ## Machine-wide rules
 

@@ -14,9 +14,9 @@ The pack has no project-level permission file for Antigravity. Add these command
 
 | Group | Commands |
 |:---|:---|
-| Git history and staging | `git push --force`, `git push -f`, `git push --force-with-lease`, `git add .`, `git add -A`, `git add --all`, `git commit -a`, `git reset --hard`, `git branch -D`, `git clean`, `git restore`, `git checkout .`, `git checkout --`, `git stash drop`, `git stash clear` |
-| Packages and builds | `npm install`, `npm i`, `npm ci`, `npm add`, `npm uninstall`, `npm update`, `npm run build`, `pnpm install`, `pnpm i`, `pnpm add`, `pnpm remove`, `pnpm update`, `pnpm dlx`, `pnpm build` |
-| Deletion | `rm -rf`, `Remove-Item` |
+| Git history and staging | `git push --force`, `git push -f`, `git push --force-with-lease`, `git add .`, `git add -A`, `git add --all`, `git commit -a`, `git reset --hard`, `git branch -D`, `git clean`, `git restore`, `git checkout .`, `git checkout --`, `git stash drop`, `git stash clear`, `git -C`, `git -c` |
+| Packages and builds | `npm install`, `npm i`, `npm ci`, `npm add`, `npm uninstall`, `npm update`, `npm run build`, `pnpm install`, `pnpm i`, `pnpm add`, `pnpm remove`, `pnpm update`, `pnpm dlx`, `pnpm build`, `yarn`, `yarn install`, `yarn add`, `yarn remove`, `yarn upgrade`, `yarn dlx`, `pip install`, `pip uninstall`, `pip3 install`, `python -m pip`, `py -m pip`, `pipx`, `bun install`, `bun add`, `bun remove`, `bunx` |
+| Deletion | `rm -rf`, `rm -r`, `rm -fr`, `Remove-Item`, `rm`, `del` |
 | Network (Hard Rule 7) | `curl`, `curl.exe`, `wget`, `Invoke-WebRequest`, `iwr`, `Invoke-RestMethod`, `irm` |
 | Remote shells (Hard Rule 8 — the agent never runs these) | `ssh`, `scp`, `sftp`, `rsync`, `ssh.exe`, `scp.exe`, `sftp.exe`, `plink`, `pscp`, `psftp`, `aws ssm start-session`, `gcloud compute ssh`, `az ssh` |
 
