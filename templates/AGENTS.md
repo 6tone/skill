@@ -111,11 +111,11 @@ Installed by the shared skill pack into `.agents/skills/<name>/SKILL.md` (tools 
 | `coding-standards` | Writing or refactoring code, naming, error handling, async patterns |
 | `security-guidelines` | Auth, tokens, CORS, sensitive data, rate limiting, new third-party packages |
 | `logging` | Adding logs, error codes, PII masking, logger setup |
-| `danger-zone` | About to run package, file-deletion, git or database commands |
+| `danger-zone` | About to run package, file-deletion, git, database or outbound network commands |
 | `testing` | Writing, running or debugging tests; coverage |
-| `git-commit` | The user asks to commit / save progress |
+| `git-commit` | The user explicitly asks to commit |
 | `create-pull-request` | The user asks to push or open a PR |
 | `ci-fix` | A CI pipeline is failing |
 | `web-performance-audit` | Page speed, Lighthouse, bundle size |
 
-Unfamiliar domain term or naming a new concept → read `docs/glossary.md` first.
+Unfamiliar domain term or naming a new concept → read `docs/glossary.md` first. If it still holds `[...]` placeholders or the "Example (delete after filling in)" rows, do not rely on it — ask the user.

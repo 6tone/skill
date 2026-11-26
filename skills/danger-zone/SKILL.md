@@ -83,7 +83,7 @@ The following read-only git commands may be executed autonomously without user a
 |:---|:---|:---|
 | `kill -9 <PID>` (Non-project process) | Linux / macOS | Prohibited from terminating unknown processes |
 | `taskkill /F /PID <PID>` | Windows PowerShell | Same as above |
-| Persisting env vars: appending `export VAR=value` to `~/.bashrc` / `~/.zshrc` / `~/.profile` | Linux / macOS / Git Bash | Project variables must be written to the `.env` file |
+| Persisting env vars: appending `export VAR=value` to `~/.bashrc` / `~/.zshrc` / `~/.profile` | Linux / macOS / Git Bash | Project variables belong in `.env`, which the agent never edits: give the user the exact line to add (`AGENTS.md` Rule 4) and add the key with a blank value to `.env.example` |
 | `setx VAR value` / `[Environment]::SetEnvironmentVariable(..., 'User' or 'Machine')` | Windows | Same as above |
 
 > A one-off `export VAR=value` or `$env:VAR = 'value'` for the current command is fine — it disappears with the shell.
