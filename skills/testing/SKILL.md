@@ -42,7 +42,8 @@ cp .env.example .env.test
 # Fill .env.test with test-only values: a dedicated test DB, NODE_ENV=test
 ```
 
-- The test DB name **must** contain `test` (e.g. `myapp_test`). The setup below refuses to run otherwise.
+- The test DB name **must end with `_test`** (e.g. `myapp_test`). The setup below refuses to run otherwise — a name that merely contains "test" (`latest`, `contest`) is not enough.
+- Each Jest worker gets its own copy (`myapp_test_1`, `myapp_test_2`, …), so test files running in parallel never drop each other's data.
 - Never point `.env.test` at a shared, staging or production database.
 
 ### 2b. Jest config (`package.json`)
@@ -63,9 +64,20 @@ cp .env.example .env.test
 ```
 
 ```js
-// tests/loadEnv.js — load .env.test, never the default .env
+// tests/loadEnv.js — load .env.test (never the default .env), then give each Jest worker its own DB.
+// Runs before every test file, ahead of any require of the app, so the app connects to the same DB.
 require('dotenv').config({ path: '.env.test' });
+
+if (process.env.DB_URI) {
+  const url = new URL(process.env.DB_URI);
+  // myapp_test → myapp_test_<worker>. Files in one worker run one after another, so dropping per file is safe.
+  // Only a name ending in _test is suffixed, which also keeps this idempotent across test files.
+  if (/_test$/.test(url.pathname)) url.pathname += `_${process.env.JEST_WORKER_ID}`;
+  process.env.DB_URI = url.toString();
+}
 ```
+
+> Vitest: use `process.env.VITEST_POOL_ID` instead of `JEST_WORKER_ID`. pytest-xdist: `PYTEST_XDIST_WORKER` (`gw0`, `gw1`, …).
 
 > ⚠️ Do not use `"setupFiles": ["dotenv/config"]`: it loads `.env`, so tests would run against the development database.
 
@@ -86,7 +98,7 @@ beforeAll(() => {
 beforeAll(async () => {
   if (!process.env.DB_URI) return;
   const dbName = new URL(process.env.DB_URI).pathname.slice(1);
-  if (process.env.NODE_ENV !== 'test' || !/test/i.test(dbName)) {
+  if (process.env.NODE_ENV !== 'test' || !/_test(_\d+)?$/.test(dbName)) {
     throw new Error(`Refusing to run tests against non-test database "${dbName}"`);
   }
   await mongoose.connect(process.env.DB_URI);
@@ -101,7 +113,7 @@ afterAll(async () => {
 });
 ```
 
-**pytest equivalent**: install `pytest-socket` and run with `--disable-socket --allow-hosts=127.0.0.1,localhost`; load `.env.test` in `conftest.py` and apply the same "DB name must contain `test`" guard before any drop.
+**pytest equivalent**: install `pytest-socket` and run with `--disable-socket --allow-hosts=127.0.0.1,localhost`; load `.env.test` in `conftest.py` and apply the same "DB name must end with `_test`" guard (plus the per-worker suffix under pytest-xdist) before any drop.
 
 ---
 
