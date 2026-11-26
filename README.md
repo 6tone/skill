@@ -45,7 +45,7 @@ bash ~/ai-skill-pack/install.sh .
 ```
 
 - **Skills** are replaced on every run → re-run to upgrade after changing the pack.
-- **Project files** (`AGENTS.md`, `CLAUDE.md`, `docs/glossary.md`, `.claude/settings.json`) are created only if missing and never overwritten.
+- **Project files** (`AGENTS.md`, `CLAUDE.md`, `docs/glossary.md`, `.claude/settings.json`) are created only if missing and never overwritten. When they exist, install reports what the templates added since (see Upgrading below).
 - A skill deleted from the pack is **not** removed from projects; delete it there by hand.
 - Changes to skills are made and committed **in this pack's repo only**, never in a project.
 
@@ -70,7 +70,12 @@ After the first install, fill in every `[...]` placeholder in `AGENTS.md` and `d
 
 ### Upgrading projects that were installed earlier
 
-Install never overwrites `AGENTS.md` or `.claude/settings.json`, so rule changes in `templates/` do **not** reach existing projects. After changing a template, diff it against each project's copy and merge by hand:
+Install never overwrites `AGENTS.md` or `.claude/settings.json`, so rule changes in `templates/` do **not** reach existing projects. Re-running install tells you when a project is behind:
+
+- **`AGENTS.md`** — the template carries a `<!-- pack-template: vX.Y -->` marker. If the project's marker differs (or is missing), install warns; read the Version History rows since that version, merge the rules by hand, then update the project's marker.
+- **`.claude/settings.json`** — install lists every template permission rule the project's file does not contain, with its list (`allow` / `deny` / `ask`). A rule found in any list counts as present.
+
+To see the full text differences, diff the template against the project's copy:
 
 ```bash
 git diff --no-index ~/ai-skill-pack/templates/AGENTS.md AGENTS.md

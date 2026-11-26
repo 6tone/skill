@@ -4,6 +4,8 @@
 > Keep this file short (target < 150 lines, hard limit 24KB): anything needed only for some tasks belongs in a skill.
 > This file is owned by the project. Re-running the skill pack's install never overwrites it.
 
+<!-- pack-template: v2.2 — install warns when this differs from the pack's template. After merging a newer template by hand, update the version here. -->
+
 ---
 
 ## 1. Project Context
