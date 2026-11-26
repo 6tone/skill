@@ -86,13 +86,17 @@ if (isCompleted) { /* ... */ }
 
 - **Strictly Prohibited**: Using global `axios` or raw `fetch` directly.
 
+How the token travels depends on the project's auth mode (`architecture` skill 3-B-2, recorded in `AGENTS.md` Section 2): header mode injects it in `apiClient`; cookie mode never touches it in JavaScript.
+
 ```js
-// ✅ Frontend: Use a unified apiClient with token injection and 401 interceptors
+// ✅ Frontend: one apiClient with 401 handling
+//    Header mode: the client injects `Authorization: Bearer <token>`. Cookie mode: `withCredentials: true`, no token code.
 import apiClient from '../services/apiClient';
 const data = await apiClient.get('/api/users');
 
-// ✅ Backend: Use a factory function to prevent token leakage across users
-const client = createClient(req.headers.authorization);
+// ✅ Backend: a per-request factory, so one user's token never leaks to another
+//    Header mode: forward the incoming header. Cookie mode: read the token from the HttpOnly cookie.
+const client = createClient(getUpstreamToken(req));
 const result = await client.post('/upstream/api', payload);
 
 // ❌ Prohibited: Global axios defaults containing previous user tokens
