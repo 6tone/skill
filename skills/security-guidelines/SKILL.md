@@ -71,13 +71,14 @@ THIRD_PARTY_API_KEY=
 ## 4. CORS Security
 
 - Restrict access to trusted frontend domains. **Do not use wildcard origins (`origin: '*'`)**.
-- Allow and expose only the custom headers that are absolutely necessary (e.g. `X-App-Version`, `architecture` skill 3-C).
+- Allow and expose only the custom headers that are absolutely necessary (e.g. `X-App-Version`, `architecture` skill 3-C). An explicit `allowedHeaders` list blocks any header not on it — include the CSRF token header when cookie mode is used.
 
 ```js
 // ✅ Correct
 app.use(cors({
-  origin: process.env.ALLOWED_ORIGIN,
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-App-Version'], // request headers the frontend may send
+  origin: process.env.ALLOWED_ORIGIN, // one explicit origin — required when credentials is true
+  credentials: true, // cookie mode (architecture 3-B-2 Mode A) on another origin, e.g. app.example.com → api.example.com; omit in header mode
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-App-Version'], // every request header the frontend sends
   exposedHeaders: ['X-App-Version'], // response headers frontend JS may read
 }));
 

@@ -56,6 +56,8 @@ Delete local report files once their numbers are recorded.
 | **TTFB** (Time to First Byte) | < 800ms | < 1.8s | > 1.8s |
 | **TBT** (Total Blocking Time) | < 200ms | < 600ms | > 600ms |
 
+> ⚠️ **INP needs real interactions.** A normal Lighthouse run loads the page without clicking anything, so it cannot report INP — use **TBT** as its lab stand-in. To measure INP itself: field data from PageSpeed Insights / CrUX (deployed sites with enough traffic), the `web-vitals` library reporting from the app (a new package — ask first), or a Lighthouse timespan recording in Chrome DevTools while you interact.
+
 **Always record the baseline scores BEFORE making any changes.**
 
 ---
@@ -200,6 +202,8 @@ npx lighthouse http://localhost:3000 --output html --output-path "${TMPDIR:-/tmp
 # Compare before vs after scores
 # Document delta for PR description
 ```
+
+An INP fix shows up in Lighthouse only as lower TBT; confirm INP itself with field data or a timespan recording (Section 3).
 
 **Minimum acceptable improvement**: Any metric that was in "Poor" must reach at least "Needs Work". Never ship a regression.
 

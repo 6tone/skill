@@ -39,12 +39,14 @@ Step 2: Classify the failure type
 ### 3a. Read the failing test output
 
 ```bash
-# Reproduce locally first
+# Reproduce locally first (first 100 lines)
 npm test -- --verbose 2>&1 | head -100
 
 # Run only the failing test file
 npx jest path/to/failing.test.js --verbose
 ```
+
+PowerShell has no `head`: use `npm test -- --verbose 2>&1 | Select-Object -First 100`.
 
 ### 3b. Common causes & fixes
 
@@ -121,6 +123,8 @@ npx prettier --write "src/**/*.js"
 # Reproduce locally (npm run build is Red zone — ask first)
 npm run build 2>&1 | head -50
 ```
+
+PowerShell: `npm run build 2>&1 | Select-Object -First 50`.
 
 | CI Log Pattern | Root Cause | Fix |
 |:---|:---|:---|

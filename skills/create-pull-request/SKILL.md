@@ -47,7 +47,7 @@ git status --short
 
 ## 3. Push to Remote
 
-**Push only**: run pre-flight Steps 1, 3 and 4, show the branch and the commits that will be pushed, ask "Confirm push?", and push after the user agrees. If the branch already has an open PR, say that the push will update it.
+**Push only**: run pre-flight Steps 1–4 (Step 3 needs the base from Step 2 when the branch has no upstream yet), show the branch and the commits that will be pushed, ask "Confirm push?", and push after the user agrees. If the branch already has an open PR, say that the push will update it.
 
 ```bash
 # First push of this branch: set upstream

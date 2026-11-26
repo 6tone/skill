@@ -39,6 +39,8 @@ console.log('user data:', user); // Bypasses log level filtering and masking
 
 All logs **must** be structured JSON in production environments. Plain text logs are not machine-parseable.
 
+> Examples in this skill use Winston's argument order, `logger.info(message, meta)`. Pino reverses it — see Section 5.
+
 ### Required Fields
 
 ```json
@@ -216,15 +218,25 @@ const logger = pino({
   base: { service: 'my-service' },
   timestamp: pino.stdTimeFunctions.isoTime,
   redact: {
-    paths: ['req.headers.authorization', '*.password', '*.token'],
+    // Top-level and one level deep. Paths do not recurse: list deeper ones explicitly.
+    paths: [
+      'password', 'token',
+      '*.password', '*.token',
+      'req.headers.authorization', 'req.headers.cookie',
+    ],
     censor: '[REDACTED]',
   },
 });
 
 module.exports = logger;
+
+// Pino takes the object FIRST, the message second:
+logger.info({ requestId: ctx.requestId, orderId }, 'Processing order');
 ```
 
 > 📌 **Use Pino's `redact` option** as a safety net to catch any fields that slip through manual masking.
+
+> ⚠️ **Argument order**: the examples elsewhere in this skill use Winston's `logger.info(message, meta)`. With Pino, write `logger.info(meta, message)` — otherwise the fields are not logged as fields, and `redact` never sees them.
 
 ---
 
