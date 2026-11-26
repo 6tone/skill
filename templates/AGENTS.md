@@ -45,7 +45,7 @@
 
 ## 2. Project-Specific Rules
 
-[Domain rules every task must respect, e.g. time zone, money representation, invariants, auth token mode (`architecture` skill 3-B-2). Delete this placeholder when filled.]
+[Domain rules every task must respect, e.g. time zone, money representation, invariants, auth token mode (`architecture` skill 3-B-2), deploy version mode — one release or separate frontend team (`architecture` skill 3-C). Delete this placeholder when filled.]
 
 **Network hosts** (Hard Rule 7). Write `None` where the project has none.
 

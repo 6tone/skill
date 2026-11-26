@@ -71,11 +71,15 @@ THIRD_PARTY_API_KEY=
 ## 4. CORS Security
 
 - Restrict access to trusted frontend domains. **Do not use wildcard origins (`origin: '*'`)**.
-- Only expose custom headers that are absolutely necessary (e.g., `X-Server-Id`).
+- Allow and expose only the custom headers that are absolutely necessary (e.g. `X-App-Version`, `architecture` skill 3-C).
 
 ```js
 // ✅ Correct
-app.use(cors({ origin: process.env.ALLOWED_ORIGIN }));
+app.use(cors({
+  origin: process.env.ALLOWED_ORIGIN,
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-App-Version'], // request headers the frontend may send
+  exposedHeaders: ['X-App-Version'], // response headers frontend JS may read
+}));
 
 // ❌ Prohibited
 app.use(cors()); // Defaults to allowing all origins
@@ -117,7 +121,7 @@ Required for systems enforcing single active session per user account:
 
 ### 6-B. Stateless Proxy / BFF (HAS_DATABASE = false)
 
-> 📌 Do **not** use Redis session storage in stateless projects. Use the `X-Server-Id` restart-detection mechanism in the `architecture` skill, Section 3-B-3 (single source of truth — not repeated here).
+> 📌 Do **not** use Redis session storage in stateless projects. Single-session enforcement belongs to the upstream API: when it invalidates the old token, the BFF forwards its `401` and the frontend logs out (`architecture` skill, Section 3-B-3). The deploy version check (`architecture` 3-C) is unrelated to sessions.
 
 ---
 

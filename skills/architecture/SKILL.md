@@ -1,6 +1,6 @@
 ---
 name: architecture
-description: Enforce directory structure discipline, Separation of Concerns, and layered architecture rules. Use when adding new files or directories, designing service layers, evaluating whether a utility belongs in lib/ vs services/, or branching logic for DB-enabled vs stateless proxy projects.
+description: Enforce directory structure discipline, Separation of Concerns, and layered architecture rules. Use when adding new files or directories, designing service layers, evaluating whether a utility belongs in lib/ vs services/, branching logic for DB-enabled vs stateless proxy projects, or keeping frontend and backend on the same version after a deploy.
 ---
 
 # Architecture — Directory & Architecture Discipline
@@ -76,12 +76,71 @@ Pick **one** mode per project and record it in `AGENTS.md` Section 2. The two mo
 
 - In both modes the BFF **does not modify token payloads**.
 
-#### 3-B-3. Backend Restart Detection (Session Exclusivity)
-- The backend generates a unique `X-Server-Id` (UUID) upon startup and attaches it to all HTTP responses.
-- The frontend `apiClient` interceptor monitors the `X-Server-Id` header.
-- On `X-Server-Id` mismatch or `401 Unauthorized`:
+#### 3-B-3. Handling `401 Unauthorized`
+- The frontend `apiClient` interceptor treats a `401` (forwarded by the BFF from the upstream API) as "logged out":
   1. Clear client-side user state (Mode B: also the stored token; Mode A: call the BFF logout route to clear the cookie).
-  2. Force a `window.location.reload()` to redirect to the login page.
+  2. Redirect to the login page.
+- Keeping frontend and backend on the same version after a deploy is a separate mechanism: Section 3-C.
+
+---
+
+### 3-C. Frontend / Backend Version Consistency (Any Project With a Frontend)
+
+Goal: after a deploy, frontend and backend run the same version — an old frontend must not send old-format data to the new backend, and a new backend's responses must not break an old frontend.
+
+**Version source**: `APP_VERSION`, set by the deploy (e.g. the git commit SHA or release tag) — never generated at startup. Every instance of one release shares it, so a plain restart or a second instance triggers nothing. The backend returns it on every response as `X-App-Version`.
+
+How the frontend uses it depends on how the project ships. Record the mode in `AGENTS.md` Section 2:
+
+| | Mode 1 — One release (same repo, deployed together) | Mode 2 — Separate frontend team or release |
+|:---|:---|:---|
+| Frontend version | Built in from the same `APP_VERSION` | Its own versioning |
+| Check | `apiClient` sends `X-App-Version` on every request; backend middleware rejects a mismatch **before any processing** with `409 SYSTEM_CLIENT_OUTDATED` | Backend only publishes `X-App-Version`; the reaction is agreed with the frontend team |
+| Frontend on mismatch | Clear cached app data (**keep the login**), then reload | As agreed — do not implement frontend handling on your own; ask the user |
+
+```js
+// Backend (both modes): publish the version. Mode 1 also rejects outdated clients.
+const APP_VERSION = process.env.APP_VERSION;
+if (!APP_VERSION) throw new Error('APP_VERSION is not set'); // set it in the deploy, not at startup
+
+app.use((req, res, next) => {
+  res.setHeader('X-App-Version', APP_VERSION);
+  const clientVersion = req.get('X-App-Version'); // Mode 1 only; absent on health checks, webhooks, server-to-server calls
+  if (clientVersion && clientVersion !== APP_VERSION) {
+    return next(new AppError('SYSTEM_CLIENT_OUTDATED', 409, 'A new version is available.'));
+  }
+  next();
+});
+```
+
+```js
+// Frontend apiClient (Mode 1). APP_VERSION is injected at build time, e.g. import.meta.env.VITE_APP_VERSION
+apiClient.interceptors.request.use((config) => {
+  config.headers['X-App-Version'] = APP_VERSION;
+  return config;
+});
+
+apiClient.interceptors.response.use(undefined, (error) => {
+  const { status, data, headers } = error.response ?? {};
+  if (status === 409 && data?.code === 'SYSTEM_CLIENT_OUTDATED') {
+    const serverVersion = String(headers?.['x-app-version'] ?? 'unknown');
+    if (sessionStorage.getItem('reloadedFor') !== serverVersion) {
+      sessionStorage.setItem('reloadedFor', serverVersion); // at most one reload per version
+      clearCachedAppData(); // app data only — the login stays
+      window.location.reload();
+    } else {
+      showRefreshNotice(); // already reloaded once: ask the user to refresh instead of looping
+    }
+  }
+  return Promise.reject(error);
+});
+```
+
+- **One reload per version**: during a rolling deploy, old and new instances answer side by side; without the `sessionStorage` guard the page could reload in a loop.
+- **Serve `index.html` with `Cache-Control: no-cache`**, or the reload may load the old bundle from cache. Hashed JS / CSS files can stay cached.
+- **Cross-origin frontend**: CORS must allow the request header and expose the response header (`security-guidelines` skill, Section 4).
+- Projects that already use an `X-Server-Id` header for this may keep the name. A random ID generated at startup is not a version — it changes on every restart and differs between instances — so replace its value with `APP_VERSION`.
+- This is about versions, not sessions: logging out is 3-B-3 above, single-session enforcement is the `security-guidelines` skill, Section 6.
 
 ---
 
