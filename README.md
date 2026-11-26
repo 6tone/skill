@@ -95,7 +95,7 @@ git diff --no-index ~/ai-skill-pack/adapters/claude-code/settings.json .claude/s
 
 ### Machine-wide rules (user level)
 
-Some rules protect the machine, not a project — e.g. Hard Rule 7 (never expose the real IP to restricted sites). `templates/machine-rules.md` holds them in tool-neutral form. Copy it into each AI tool's **user-level** instructions so it applies in every folder, including projects that never ran install and this pack's own repo. Where that file lives, and any matching user-level enforcement, is in each adapter README.
+Some rules protect the machine, not a project — Hard Rule 7 (never expose the real IP to restricted sites) and Hard Rule 8 (no remote shells). `templates/machine-rules.md` holds them in tool-neutral form. Copy it into each AI tool's **user-level** instructions so it applies in every folder, including projects that never ran install and this pack's own repo. Where that file lives, and any matching user-level enforcement, is in each adapter README.
 
 ### Adding an adapter
 

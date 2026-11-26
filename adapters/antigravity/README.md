@@ -17,7 +17,8 @@ The pack has no project-level permission file for Antigravity. Add these command
 | Git history and staging | `git push --force`, `git push -f`, `git push --force-with-lease`, `git add .`, `git add -A`, `git add --all`, `git commit -a`, `git reset --hard`, `git branch -D`, `git clean`, `git restore`, `git checkout --` |
 | Packages and builds | `npm install`, `npm i`, `npm ci`, `npm add`, `npm uninstall`, `npm update`, `npm run build` |
 | Deletion | `rm -rf`, `Remove-Item` |
-| Network (Hard Rule 7) | `curl`, `curl.exe`, `wget`, `Invoke-WebRequest`, `iwr`, `Invoke-RestMethod`, `irm`, `ssh`, `scp`, `rsync` |
+| Network (Hard Rule 7) | `curl`, `curl.exe`, `wget`, `Invoke-WebRequest`, `iwr`, `Invoke-RestMethod`, `irm` |
+| Remote shells (Hard Rule 8 — the agent never runs these) | `ssh`, `scp`, `sftp`, `rsync` |
 
 ## Machine-wide rules
 

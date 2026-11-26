@@ -102,12 +102,12 @@ Every request the AI starts from the **user's computer** is seen by the destinat
 
 **Where this applies**: only when the agent runs on the user's own computer. In a cloud session, on a remote host or in CI, no notice is needed — but say which machine the request leaves from.
 
-**Covers every way of connecting**: `curl` / `wget` / `curl.exe`, `Invoke-WebRequest` / `iwr` / `Invoke-RestMethod` / `irm`, `ssh` / `scp` / `rsync`, web-fetch tools, browser tools, `node` / `python` scripts, and tests that send real HTTP requests.
+**Covers every way of connecting**: `curl` / `wget` / `curl.exe`, `Invoke-WebRequest` / `iwr` / `Invoke-RestMethod` / `irm`, web-fetch tools, browser tools, `node` / `python` scripts, and tests that send real HTTP requests. (`ssh` / `scp` / `rsync` are never run at all — 6.3.)
 
 | Destination | Action |
 |:---|:---|
 | Websites and content run by reputable companies themselves: e.g. GitHub, Google, AWS, Cloudflare, npm registry, PyPI, Microsoft, OpenAI, Anthropic, MDN, official docs | ✅ No notice |
-| Own servers listed in `AGENTS.md` Section 2 (ssh / scp / rsync for admin and diagnosis) | ✅ No notice |
+| Test endpoints listed in `AGENTS.md` Section 2 (local, dev or staging — never production) | ✅ No notice, test requests only |
 | Sites sensitive or illegal in Taiwan: gambling, adult, piracy, unlicensed finance / crypto platforms | 🔔 Notify and wait |
 | Sites that block or restrict Taiwan IPs (geo-restricted services) | 🔔 Notify and wait |
 | Network targets listed in `AGENTS.md` Section 2: crawl targets and their origin IPs, the project's public domains | 🔔 Notify and wait, even if the site looks legitimate |
@@ -121,9 +121,9 @@ Every request the AI starts from the **user's computer** is seen by the destinat
 
 **Diagnosing a network target** — prefer, in order:
 
-1. Run it **on an own server** from Section 2 (e.g. the AWS host) — ssh there needs no notice, and the target sees the server's IP, as it does for normal crawling.
-2. Write out the command for the user to run themselves.
-3. Run it locally after notifying and getting the go-ahead.
+1. Write out the command for the user to run **on the project's server** (e.g. the AWS host), so the target sees the server's IP, as it does for normal crawling.
+2. Write out the command for the user to run locally after turning on the VPN.
+3. Only if the user agrees: run it locally yourself, after notifying.
 
 **Never**:
 
@@ -131,4 +131,14 @@ Every request the AI starts from the **user's computer** is seen by the destinat
 - Check the VPN by asking an external "what is my IP" service — that request is itself a leak. Ask the user instead.
 - Treat a VPN as permission to reach production — 6.1 applies with or without it.
 
-> Enforcement depends on the tool. Where it supports permission rules or a terminal deny list, its adapter in the skill pack makes `curl` / `wget` / `Invoke-WebRequest` / `Invoke-RestMethod` / `ssh` / `scp` / `rsync` ask first — so the prompt also appears for own servers, since a rule cannot tell hosts apart. Web-fetch and browser tools are usually not covered. The judgement above is always required.
+> Enforcement depends on the tool. Where it supports permission rules or a terminal deny list, its adapter in the skill pack makes `curl` / `wget` / `Invoke-WebRequest` / `Invoke-RestMethod` ask first — so the prompt also appears for test endpoints, since a rule cannot tell hosts apart — and blocks `ssh` / `scp` / `rsync`. Web-fetch and browser tools are usually not covered. The judgement above is always required.
+
+### 6.3 Remote Shells (Never)
+
+The user handles servers and host environments. The agent never runs `ssh`, `scp`, `rsync`, `sftp` or any other remote login or copy (including cloud CLI sessions such as `aws ssm start-session`) — not for diagnosis, deploys or "just a quick look".
+
+When a step has to happen on a server:
+
+1. Write the exact command and say why it is needed and what output you expect.
+2. The user runs it and shares the output.
+3. Continue from that output; if more server-side steps are needed, repeat.

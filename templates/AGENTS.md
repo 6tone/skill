@@ -47,9 +47,9 @@
 
 [Domain rules every task must respect, e.g. time zone, money representation, invariants, auth token mode (`architecture` skill 3-B-2), deploy version mode — one release or separate frontend team (`architecture` skill 3-C). Delete this placeholder when filled.]
 
-**Network hosts** (Hard Rule 7). Write `None` where the project has none.
+**Network hosts** (Hard Rules 5 and 7). Write `None` where the project has none.
 
-- **Own servers** — ssh / scp / rsync without notice: [hosts or IPs of servers this project runs, e.g. the AWS crawler host]
+- **Test endpoints** — the agent may send test requests here without notice. Local, dev or staging only, never production: [base URLs, e.g. `http://localhost:3000`, `https://staging.example.com/api`]
 - **Network targets** — notify before connecting: [crawl target domains and their origin IPs, this project's public domains]
 
 ---
@@ -82,7 +82,8 @@
 4. **Never edit or delete files inside `.git/` directly** (git commands are governed by Rule 1). **Never modify or delete** `.env` or `.vscode/`. When `.env` needs a new key, give the user the exact line to add. No `rm -rf` / `Remove-Item -Recurse -Force` outside `node_modules` without listing targets and getting confirmation.
 5. **No production access** from any tool on this machine (terminal, scripts, web-fetch or browser tools): no direct production DB writes, no requests to production APIs, no `curl | bash`.
 6. **No new top-level directories** without approval.
-7. **Protect the user's real IP**: before connecting from the user's computer (curl, wget, `Invoke-WebRequest`, ssh, web-fetch tools, browser tools, scripts, network-hitting tests) to a site that is sensitive or illegal in Taiwan, restricts Taiwan IPs, is a network target (Section 2), or is small / unknown, tell the user the host, command and purpose, remind them to check whether the VPN should be on (and which exit region, if you know the site needs one), and wait for their go-ahead. If the target blocks the request (403, 429, CAPTCHA, region block), stop and report — do not retry, and do not change IP, proxy or region on your own. A VPN never lifts Rule 5: production stays off-limits. No notice is needed for websites and content run by reputable companies themselves (e.g. GitHub, Google, AWS, Cloudflare, npm, PyPI, Microsoft, OpenAI, Anthropic) or for the own servers in Section 2. A third-party site is judged by who runs it, not by its host or CDN. When the agent runs elsewhere (cloud session, remote host, CI), no notice is needed, but say which machine the request leaves from. When unsure, notify.
+7. **Protect the user's real IP**: before connecting from the user's computer (curl, wget, `Invoke-WebRequest`, web-fetch tools, browser tools, scripts, network-hitting tests) to a site that is sensitive or illegal in Taiwan, restricts Taiwan IPs, is a network target (Section 2), or is small / unknown, tell the user the host, command and purpose, remind them to check whether the VPN should be on (and which exit region, if you know the site needs one), and wait for their go-ahead. If the target blocks the request (403, 429, CAPTCHA, region block), stop and report — do not retry, and do not change IP, proxy or region on your own. A VPN never lifts Rule 5: production stays off-limits. No notice is needed for websites and content run by reputable companies themselves (e.g. GitHub, Google, AWS, Cloudflare, npm, PyPI, Microsoft, OpenAI, Anthropic) or for the test endpoints in Section 2. A third-party site is judged by who runs it, not by its host or CDN. When the agent runs elsewhere (cloud session, remote host, CI), no notice is needed, but say which machine the request leaves from. When unsure, notify.
+8. **No remote shells**: never run `ssh`, `scp`, `rsync` or any other remote login or copy. The user handles servers and host environments. When a step has to run on a server, write the exact command and why it is needed; the user runs it and shares the output.
 
 Details and command tables: the `danger-zone` skill.
 

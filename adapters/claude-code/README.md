@@ -17,11 +17,12 @@ Rules in `AGENTS.md` are requests; permission rules are enforced by Claude Code 
 
 | List | Covers |
 |:---|:---|
-| `deny` | Force push (flag in any position, `+refspec`), staging everything (`git add .` / `-A` / `--all`, `git commit -a`), reading or editing `.env` files (any folder) |
-| `ask` | Other git writes, `git reset --hard` / `git branch -D` / `git clean` / `git restore`, the npm install family and `npm run build`, `rm -rf` / `Remove-Item`, and every network command of Hard Rule 7 (`curl`, `wget`, `Invoke-WebRequest`, `Invoke-RestMethod`, `ssh`, `scp`, `rsync`) |
+| `deny` | Force push (flag in any position, `+refspec`), staging everything (`git add .` / `-A` / `--all`, `git commit -a`), reading or editing `.env` files (any folder), remote shells of Hard Rule 8 (`ssh`, `scp`, `sftp`, `rsync`) |
+| `ask` | Other git writes, `git reset --hard` / `git branch -D` / `git clean` / `git restore`, the npm install family and `npm run build`, `rm -rf` / `Remove-Item`, and the network commands of Hard Rule 7 (`curl`, `wget`, `Invoke-WebRequest`, `Invoke-RestMethod`) |
 | `allow` | WebFetch for big-company documentation domains |
 
-- A rule cannot tell hosts apart: `ssh` to an own server still shows the permission prompt.
+- A rule cannot tell hosts apart: `curl` to a test endpoint still shows the permission prompt.
+- The `deny` on `ssh` / `scp` / `rsync` only stops the agent; your own terminal is not affected.
 - `Read` / `Edit` deny rules cover Claude Code's file tools. Shell commands such as `cat .env` are only partly covered by the `Bash(...)` / `PowerShell(...)` rules.
 - **Not yet verified** against the current Claude Code permission docs: `**/.env` patterns, `*` in the middle of a rule, and whether `Bash(npm i *)` also matches a bare `npm i` (the file lists bare forms separately to be safe).
 
@@ -32,24 +33,26 @@ Claude Code loads user-level files in every session, including folders that neve
 | File | Put there |
 |:---|:---|
 | `~/.claude/CLAUDE.md` | The text of `templates/machine-rules.md` |
-| `~/.claude/settings.json` | The network `ask` rules below |
+| `~/.claude/settings.json` | The network `ask` rules and remote-shell `deny` rules below |
 
 ```json
 {
   "permissions": {
+    "deny": [
+      "Bash(ssh *)", "Bash(scp *)", "Bash(sftp *)", "Bash(rsync *)",
+      "PowerShell(ssh *)", "PowerShell(scp *)", "PowerShell(sftp *)", "PowerShell(rsync *)"
+    ],
     "ask": [
       "Bash(curl *)", "Bash(curl.exe *)", "Bash(wget *)",
-      "Bash(ssh *)", "Bash(scp *)", "Bash(rsync *)",
       "PowerShell(curl *)", "PowerShell(curl.exe *)", "PowerShell(wget *)",
       "PowerShell(Invoke-WebRequest *)", "PowerShell(iwr *)",
-      "PowerShell(Invoke-RestMethod *)", "PowerShell(irm *)",
-      "PowerShell(ssh *)", "PowerShell(scp *)"
+      "PowerShell(Invoke-RestMethod *)", "PowerShell(irm *)"
     ]
   }
 }
 ```
 
-If `~/.claude/settings.json` already exists, merge the `ask` entries into it instead of replacing the file.
+If `~/.claude/settings.json` already exists, merge the `deny` and `ask` entries into it instead of replacing the file.
 
 ## Tool notes
 
