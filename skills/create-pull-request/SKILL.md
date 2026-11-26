@@ -151,7 +151,7 @@ The PR body goes into a file in the **OS temp dir** (never the repo, where it co
 ### Windows PowerShell
 
 ```powershell
-$base   = 'main'                      # from pre-flight Step 2
+$base   = (git symbolic-ref --short refs/remotes/origin/HEAD) -replace '^origin/'   # pre-flight Step 2
 $branch = git branch --show-current
 $bodyFile = Join-Path $env:TEMP 'pr_body.md'
 # UTF-8 without BOM (Out-File in PowerShell 5.1 adds a BOM that shows up in the PR body)
@@ -169,7 +169,7 @@ Remove-Item $bodyFile
 ### Bash / Git Bash / zsh
 
 ```bash
-base=main                              # from pre-flight Step 2
+base="$(git symbolic-ref --short refs/remotes/origin/HEAD)"; base="${base#origin/}"   # pre-flight Step 2
 body_file="$(mktemp)"
 cat > "$body_file" << 'EOF'
 [generated PR body]
@@ -193,14 +193,19 @@ rm "$body_file"
 ### Windows PowerShell
 
 ```powershell
-$base   = 'main'                      # from pre-flight Step 2
+$base   = (git symbolic-ref --short refs/remotes/origin/HEAD) -replace '^origin/'   # pre-flight Step 2
 $branch = git branch --show-current
 $bodyFile = Join-Path $env:TEMP 'mr_body.md'
 [IO.File]::WriteAllText($bodyFile, $mrBody, (New-Object Text.UTF8Encoding $false))
 
+# glab takes the body as an argument. PowerShell before 7.3 does not escape embedded double quotes
+# for native programs, so a body containing " would be cut apart: escape them first.
+$description = Get-Content -Raw -Encoding UTF8 $bodyFile
+if ($PSVersionTable.PSVersion -lt [version]'7.3') { $description = $description -replace '"', '\"' }
+
 glab mr create `
   --title "feat(auth): 新增 JWT 過期自動登出機制" `
-  --description (Get-Content -Raw -Encoding UTF8 $bodyFile) `
+  --description $description `
   --target-branch $base `
   --source-branch $branch `
   --remove-source-branch
@@ -211,7 +216,7 @@ Remove-Item $bodyFile
 ### Bash / Git Bash / zsh
 
 ```bash
-base=main                              # from pre-flight Step 2
+base="$(git symbolic-ref --short refs/remotes/origin/HEAD)"; base="${base#origin/}"   # pre-flight Step 2
 body_file="$(mktemp)"
 cat > "$body_file" << 'EOF'
 [generated MR body]

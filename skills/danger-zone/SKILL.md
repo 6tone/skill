@@ -3,7 +3,7 @@ name: danger-zone
 description: Restrict AI terminal, file system, git, database, and outbound network operations to prevent irreversible damage and real-IP exposure. Use when the AI is about to execute any package management command, file deletion, git operation, database write in production environments, or a local request (curl, ssh, web fetch, browser, script) to an external site.
 ---
 
-# Danger Zone — Danger Zone Rules
+# Danger Zone — Restricted Operations
 
 This document restricts the AI agent's terminal and system-level behaviors to prevent irreversible damage.
 
