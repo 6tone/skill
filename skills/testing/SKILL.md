@@ -68,14 +68,21 @@ cp .env.example .env.test
 // Runs before every test file, ahead of any require of the app, so the app connects to the same DB.
 require('dotenv').config({ path: '.env.test' });
 
-if (process.env.DB_URI) {
-  const url = new URL(process.env.DB_URI);
-  // myapp_test → myapp_test_<worker>. Files in one worker run one after another, so dropping per file is safe.
-  // Only a name ending in _test is suffixed, which also keeps this idempotent across test files.
-  if (/_test$/.test(url.pathname)) url.pathname += `_${process.env.JEST_WORKER_ID}`;
-  process.env.DB_URI = url.toString();
+// Fail before any test or app code runs — the safest point. Remove this block if HAS_DATABASE = false.
+// The app must read this same DB_URI (not .env, not another variable name).
+const dbUri = process.env.DB_URI;
+if (!dbUri || !/_test(_\d+)?$/.test(new URL(dbUri).pathname)) {
+  throw new Error('DB_URI must be set in .env.test and point to a *_test database');
 }
+
+const url = new URL(dbUri);
+// myapp_test → myapp_test_<worker>. Files in one worker run one after another, so dropping per file is safe.
+// Only a name ending in _test is suffixed, which also keeps this idempotent across test files.
+if (/_test$/.test(url.pathname)) url.pathname += `_${process.env.JEST_WORKER_ID}`;
+process.env.DB_URI = url.toString();
 ```
+
+> Why here and not only in `beforeAll`: depending on the Jest version, tests may still run after a `beforeAll` hook throws, and a write or `deleteMany` in them would hit the wrong database. `setup.js` keeps its own checks as a second line of defence.
 
 > Vitest: use `process.env.VITEST_POOL_ID` instead of `JEST_WORKER_ID`. pytest-xdist: `PYTEST_XDIST_WORKER` (`gw0`, `gw1`, …).
 
@@ -92,7 +99,7 @@ const mongoose = require('mongoose'); // Remove the DB block if HAS_DATABASE = f
 // (which would also expose the developer's IP — see the danger-zone skill, 6.2).
 beforeAll(() => {
   nock.disableNetConnect();
-  nock.enableNetConnect(/(localhost|127\.0\.0\.1)/);
+  nock.enableNetConnect(/^(localhost|127\.0\.0\.1)(:\d+)?$/); // anchored: localhost.example.com stays blocked
 });
 
 const TEST_DB = /_test(_\d+)?$/; // myapp_test, or myapp_test_<worker> (Section 2b)
