@@ -111,7 +111,7 @@ Every request the AI starts from the **user's computer** is seen by the destinat
 | Test endpoints listed in `AGENTS.md` Section 2 (local, dev or staging — never production) | ✅ No notice, test requests only |
 | Sites sensitive or illegal in Taiwan: gambling, adult, piracy, unlicensed finance / crypto platforms | 🔔 Notify and wait |
 | Sites that block or restrict Taiwan IPs (geo-restricted services) | 🔔 Notify and wait |
-| Network targets listed in `AGENTS.md` Section 2: crawl targets and their origin IPs, the project's public domains | 🔔 Notify and wait, even if the site looks legitimate |
+| Network targets listed in `AGENTS.md` Section 2: crawl targets and their origin IPs, the project's public domains | 🔔 Notify and wait, even if the site looks legitimate. The project's own production stays off-limits even then (6.1) |
 | Small or unknown sites whose nature is unclear | 🔔 Notify and wait — treat as sensitive |
 
 **Reputation belongs to whoever runs the site, not to its host.** A third-party site behind Cloudflare, on AWS / S3 / Vercel, or on GitHub Pages (`*.github.io`) is judged by its owner. Hosting on a big company's cloud or CDN does not exempt it.
@@ -130,7 +130,7 @@ Every request the AI starts from the **user's computer** is seen by the destinat
 
 - Use `--resolve` / `Host` header tricks or `/cdn-cgi/trace` against a target from the user's computer without notice — they hit the origin or CDN directly and land in its access logs.
 - Check the VPN by asking an external "what is my IP" service — that request is itself a leak. Ask the user instead.
-- Treat a VPN as permission to reach production — 6.1 applies with or without it.
+- Treat a VPN or a go-ahead as permission to reach production — 6.1 applies either way; production is operated by the user.
 
 > Enforcement depends on the tool. Where it supports permission rules or a terminal deny list, its adapter in the skill pack makes `curl` / `wget` / `Invoke-WebRequest` / `Invoke-RestMethod` ask first — so the prompt also appears for test endpoints, since a rule cannot tell hosts apart — and blocks `ssh` / `scp` / `rsync`. Web-fetch and browser tools are usually not covered. The judgement above is always required.
 

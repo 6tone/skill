@@ -15,7 +15,7 @@ Before connecting from the user's computer (curl, wget, `Invoke-WebRequest`, web
 - **A third-party site is judged by who runs it, not by its host or CDN** — a small site behind Cloudflare, on AWS / S3 / Vercel, or on GitHub Pages is not exempt.
 - **When the agent runs elsewhere** (cloud session, remote host, CI), no notice is needed, but say which machine the request leaves from.
 - If the target blocks the request (403, 429, CAPTCHA, region block), stop and report. Do not retry, and do not change IP, proxy or region on your own.
-- A VPN never makes production access acceptable: production APIs and databases stay off-limits from this machine.
+- Neither a VPN nor a go-ahead makes production access acceptable: production APIs and databases are operated by the user, not the agent.
 - Never check the VPN with an external "what is my IP" service — that request is itself a leak. Ask the user.
 - When unsure, notify.
 
