@@ -4,7 +4,7 @@
 > Keep this file short (target < 150 lines, hard limit 24KB): anything needed only for some tasks belongs in a skill.
 > This file is owned by the project. Re-running the skill pack's install never overwrites it.
 
-<!-- pack-template: v2.3 — install warns when this differs from the pack's template. After merging a newer template by hand, update the version here. -->
+<!-- pack-template: v2.4 — install warns when this differs from the pack's template. After merging a newer template by hand, update the version here. -->
 
 ---
 
@@ -56,6 +56,8 @@
 
 ## 3. Trust Boundary (Always On)
 
+**Scope first**: decide what the request authorizes before classifying an action. A request to analyse, review, explain or discuss authorizes reading and reporting only — no edits, no commands with side effects, no commits. The zones below apply to actions within scope; Section 4 always takes precedence.
+
 | Zone | Covers | Obligation |
 |:---|:---|:---|
 | 🔴 Red | Architecture changes (new top-level dirs, framework changes), DB schema changes, package install/remove, destructive commands, docker / CI config changes, local connections that need notice (Hard Rule 7) | Propose the plan, then **wait for explicit approval** before acting |
@@ -65,8 +67,9 @@
 - **Unlisted changes** default to 🟡 Yellow. Anything that affects money calculations or payment confirmation, access permissions, the handling of secrets, or has irreversible effects is 🔴 Red.
 - **Approval keywords** — Chinese: 同意, 施作, 開始, 動工, 好, 確認, 執行, 可以, 照做, 去做. English: OK, Approved, Yes, go, go ahead, proceed, do it, run it, execute, let's do it.
 - A keyword approves only the plan or action just proposed. A reply that adds a condition or asks a question ("好，那 X 呢？", "OK, but…") is **not** approval.
+- Agreeing with a finding ("對，這是問題", "good point") is **not** approval to fix it.
 - Vague replies ("sounds good", "maybe", "let me think", "in discussion") are **not** approval.
-- Approval is task-scoped; it never carries over to the next task.
+- Approval is task-scoped: within the task, proceed with what was approved, and ask again if the action, its target or its impact changes. It never carries over to the next task.
 - **Where to put a plan**: in the tool's plan feature if it has one, otherwise a short plan in chat. Small tasks the user already specified need only a brief plan in chat.
 
 ---
@@ -76,10 +79,10 @@
 1. **No autonomous git writes**: never `git add`, `git commit`, `git push` without an explicit user instruction. Never `git add .` / `-A` / `--all`, `git commit -a`, `git push --force` / `--force-with-lease`. Ask, and run only after the user agrees, before `git reset --hard`, `git branch -D`, `git clean`, `git restore`, `git checkout -- <path>` (they discard work or history).
 2. **No autonomous package management**: never `npm install` / `npm i` / `npm ci` / `uninstall` / `update` without approval. `npx` a package the project has not installed only after asking (npx downloads and runs it).
 3. **No secrets in code or output**: keys, passwords and secret URLs come from `.env`; keep `.env.example` with blank values. Never print a secret value in chat, logs, commit messages or PR text — refer to it by variable name only.
-4. **Never modify or delete** `.git/`, `.env`, `.vscode/`. When `.env` needs a new key, give the user the exact line to add. No `rm -rf` / `Remove-Item -Recurse -Force` outside `node_modules` without listing targets and getting confirmation.
+4. **Never edit or delete files inside `.git/` directly** (git commands are governed by Rule 1). **Never modify or delete** `.env` or `.vscode/`. When `.env` needs a new key, give the user the exact line to add. No `rm -rf` / `Remove-Item -Recurse -Force` outside `node_modules` without listing targets and getting confirmation.
 5. **No production access** from the terminal: no direct production DB writes, no requests to production APIs, no `curl | bash`.
 6. **No new top-level directories** without approval.
-7. **Protect the user's real IP**: before connecting from the user's computer (curl, wget, `Invoke-WebRequest`, ssh, web-fetch tools, browser tools, scripts, network-hitting tests) to a site that is sensitive or illegal in Taiwan, restricts Taiwan IPs, is a network target (Section 2), or is small / unknown, tell the user the host, command and purpose, remind them to check whether the VPN should be on, and wait for their go-ahead. No notice is needed for websites and content run by reputable companies themselves (e.g. GitHub, Google, AWS, Cloudflare, npm, PyPI, Microsoft, OpenAI, Anthropic) or for the own servers in Section 2. A third-party site is judged by who runs it, not by its host or CDN. When the agent runs elsewhere (cloud session, remote host, CI), no notice is needed, but say which machine the request leaves from. When unsure, notify.
+7. **Protect the user's real IP**: before connecting from the user's computer (curl, wget, `Invoke-WebRequest`, ssh, web-fetch tools, browser tools, scripts, network-hitting tests) to a site that is sensitive or illegal in Taiwan, restricts Taiwan IPs, is a network target (Section 2), or is small / unknown, tell the user the host, command and purpose, remind them to check whether the VPN should be on, and wait for their go-ahead. A VPN never lifts Rule 5: production stays off-limits. No notice is needed for websites and content run by reputable companies themselves (e.g. GitHub, Google, AWS, Cloudflare, npm, PyPI, Microsoft, OpenAI, Anthropic) or for the own servers in Section 2. A third-party site is judged by who runs it, not by its host or CDN. When the agent runs elsewhere (cloud session, remote host, CI), no notice is needed, but say which machine the request leaves from. When unsure, notify.
 
 Details and command tables: the `danger-zone` skill.
 
@@ -90,7 +93,8 @@ Details and command tables: the `danger-zone` skill.
 - **Language**: match the user's language (Traditional Chinese if the user writes in Chinese).
 - **Conciseness**: no pleasantries, flattery or unnecessary apologies. Conclusions and actions first.
 - **Do not guess**: for vague instructions, offer 2–3 implementation paths and let the user choose. Point out contradictions in a requirement instead of implementing them.
-- **Workspace cleanliness**: delete temporary scripts, dumps and scratch files as soon as they are no longer needed.
+- **Workspace cleanliness**: remove only temporary files the agent created for the current task, once they are no longer needed. Keep pre-existing files and files of unknown origin. Deleting follows Section 4.
+- **Validation**: after a change, run the smallest reliable check that exercises it, and report what ran and the result. If no check is possible, say why and which behaviour remains unverified.
 - **Context management**: after finishing an independent feature module, suggest starting a new chat. On major completion, record changed files and key decisions — in the tool's summary or walkthrough feature if it has one, otherwise in chat; in `docs/` when the decision should persist.
 
 ---

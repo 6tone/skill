@@ -14,5 +14,6 @@ Before connecting from the user's computer (curl, wget, `Invoke-WebRequest`, ssh
 - **No notice needed** for websites and content run by reputable companies themselves (e.g. GitHub, Google, AWS, Cloudflare, npm, PyPI, Microsoft, OpenAI, Anthropic) and for the project's own servers listed in its `AGENTS.md`.
 - **A third-party site is judged by who runs it, not by its host or CDN** — a small site behind Cloudflare, on AWS / S3 / Vercel, or on GitHub Pages is not exempt.
 - **When the agent runs elsewhere** (cloud session, remote host, CI), no notice is needed, but say which machine the request leaves from.
+- A VPN never makes production access acceptable: production APIs and databases stay off-limits from this machine.
 - Never check the VPN with an external "what is my IP" service — that request is itself a leak. Ask the user.
 - When unsure, notify.

@@ -30,7 +30,7 @@ For any package management operations, the AI **must propose a plan first and wa
 |:---|:---|:---|
 | `rm -rf [Any directory except node_modules]` | Linux / macOS / Git Bash | List target files, request confirmation, then delete |
 | `Remove-Item -Recurse -Force` | Windows PowerShell | Same as above |
-| Modifying or deleting hidden directories (`.git/`, `.env`, `.vscode/`) | All | Strictly Prohibited. No alternatives. |
+| Editing or deleting files inside `.git/` directly, or modifying / deleting `.env` and `.vscode/` | All | Strictly Prohibited. No alternatives. Git commands are covered by Section 3. |
 
 > Deleting `node_modules` using `rm -rf` / `Remove-Item` is allowed (as it can be recreated), but still requires informing the user beforehand.
 
@@ -127,5 +127,6 @@ Every request the AI starts from the **user's computer** is seen by the destinat
 
 - Use `--resolve` / `Host` header tricks or `/cdn-cgi/trace` against a target from the user's computer without notice — they hit the origin or CDN directly and land in its access logs.
 - Check the VPN by asking an external "what is my IP" service — that request is itself a leak. Ask the user instead.
+- Treat a VPN as permission to reach production — 6.1 applies with or without it.
 
 > Enforcement depends on the tool. Where it supports permission rules or a terminal deny list, its adapter in the skill pack makes `curl` / `wget` / `Invoke-WebRequest` / `Invoke-RestMethod` / `ssh` / `scp` / `rsync` ask first — so the prompt also appears for own servers, since a rule cannot tell hosts apart. Web-fetch and browser tools are usually not covered. The judgement above is always required.
