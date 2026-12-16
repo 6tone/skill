@@ -1,6 +1,6 @@
 ---
 name: coding-standards
-description: Apply coding conventions, naming rules, error handling patterns, and quality standards for any language. Code examples are in JavaScript/React; the rules (layering, SRP, semantic states, naming, error envelopes) apply equally to Python, Go and others — adapt syntax to the stack in AGENTS.md. Use when writing new functions, refactoring existing code, adding API endpoints, handling async operations, or reviewing naming consistency.
+description: Apply coding conventions, naming rules, error handling patterns, and quality standards for any language. Code examples are in JavaScript/React; the rules (layering, SRP, semantic states, naming, error envelopes) apply equally to Python, Go and others — adapt syntax to the stack in AGENTS.md. Use when writing new functions, refactoring existing code, adding API endpoints, handling async operations, reviewing naming consistency, or before adding a comment that suppresses a lint, type or coverage check.
 ---
 
 # Coding — Coding Standards
@@ -194,4 +194,17 @@ useEffect(() => {
 // ❌ Prohibited: Making the useEffect callback itself async
 useEffect(async () => { ... }, []); // Returns a Promise, breaks cleanup
 ```
+
+---
+
+## 10. Suppression Comments
+
+Never add a comment that silences a check to make lint, typecheck or coverage pass without asking first — say which check fails and why it should be silenced, then wait for approval:
+
+- TypeScript: `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`
+- Lint: `eslint-disable` (any form), `noqa`, `pylint: disable`
+- Types (Python): `type: ignore`
+- Coverage: `istanbul ignore`, `c8 ignore`, `pragma: no cover`
+
+Fix the code or the type instead. When a suppression is approved, scope it to one line and give the reason in the same comment (e.g. `// eslint-disable-next-line no-console -- CLI entry point`). Tests have more ask-first cases: the `testing` skill, Section 12.
 

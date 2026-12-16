@@ -1,11 +1,13 @@
 ---
 name: testing
-description: Write, run, and debug tests following AAA structure with proper mocking, network isolation and coverage targets. Examples use Jest + Nock (Node.js) with pytest equivalents; adapt the runner, mock library and DB setup to the stack declared in AGENTS.md (Vitest, pytest, Go testing, ...). Use when adding features that need tests, fixing failing tests, setting up the test environment, or choosing which test type to write.
+description: Write, run, and debug tests following AAA structure with proper mocking, network isolation and coverage targets. Examples use Jest + Nock (Node.js) with pytest equivalents; adapt the runner, mock library and DB setup to the stack declared in AGENTS.md (Vitest, pytest, Go testing, ...). Use when adding features that need tests, fixing failing tests, setting up the test environment, choosing which test type to write, or before changing an assertion, skipping a test or touching coverage settings.
 ---
 
 # Testing — Testing Execution Handbook
 
 > 📌 **Stack Note**: Examples use **Jest + Nock + Mongoose** (Node.js). Python equivalents are noted where they differ (pytest, `respx` / `responses`, `pytest-socket`). Use the test runner declared in `AGENTS.md`.
+
+> ⚖️ **Section 12 (Test Integrity) applies to every test task** — read it before writing or changing a test, and go through Section 13 before reporting.
 
 ---
 
@@ -153,6 +155,8 @@ pytest: `pytest`, `pytest path/to/test_file.py`, `pytest -k "returns_token"`, `p
 All tests **must** follow AAA with blank lines separating the three phases:
 
 ```js
+const jwt = require('jsonwebtoken');
+
 describe('UserService.login', () => {
   it('should return token when credentials are valid', async () => {
     // Arrange
@@ -162,8 +166,8 @@ describe('UserService.login', () => {
     // Act
     const result = await UserService.login('testUser', 'plainPassword');
 
-    // Assert
-    expect(result.token).toBeDefined();
+    // Assert — check what the token says, not just that one exists
+    expect(jwt.decode(result.token)).toMatchObject({ sub: 'u001' });
     expect(result.userId).toBe(mockUser._id);
   });
 });
@@ -214,8 +218,9 @@ describe('POST /api/orders', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({ productId: 'p001', quantity: 2 });
 
-    // Assert — upstream 500 maps to 502 Bad Gateway
+    // Assert — upstream 500 maps to 502 with the standard error envelope (`logging` skill, Section 4)
     expect(res.status).toBe(502);
+    expect(res.body).toMatchObject({ success: false, code: 'SYSTEM_UPSTREAM_ERROR' });
   });
 });
 ```
@@ -242,11 +247,15 @@ describe('RefundService.refund', () => {
     jest.spyOn(OrderModel, 'findByIdAndUpdate').mockResolvedValue({ ...mockOrder, status: 'REFUNDED', refunded: 100 });
 
     // Act
-    const result = await RefundService.refund('ord001');
+    await RefundService.refund('ord001');
 
-    // Assert
-    expect(result.status).toBe('REFUNDED');
-    expect(result.refunded).toBe(mockOrder.amount);
+    // Assert — check what the service wrote. Its return value is the mock's own,
+    // so asserting on it would pass even if the refund logic were deleted.
+    expect(OrderModel.findByIdAndUpdate).toHaveBeenCalledWith(
+      'ord001',
+      expect.objectContaining({ status: 'REFUNDED', refunded: 100 }),
+      { new: true }, // Mongoose option: return the updated document
+    );
   });
 
   it('should throw AppError when order is still PENDING', async () => {
@@ -255,6 +264,16 @@ describe('RefundService.refund', () => {
 
     // Act + Assert
     await expect(RefundService.refund('ord002')).rejects.toMatchObject({ code: 'ORDER_REFUND_NOT_ALLOWED' });
+  });
+
+  it('should throw ORDER_REFUND_NOT_ALLOWED when order is already REFUNDED', async () => {
+    // Arrange
+    jest.spyOn(OrderModel, 'findById').mockResolvedValue({ _id: 'ord003', status: 'REFUNDED', amount: 100 });
+    const update = jest.spyOn(OrderModel, 'findByIdAndUpdate').mockResolvedValue(null);
+
+    // Act + Assert
+    await expect(RefundService.refund('ord003')).rejects.toMatchObject({ code: 'ORDER_REFUND_NOT_ALLOWED' });
+    expect(update).not.toHaveBeenCalled(); // an error path must not write anything
   });
 });
 ```
@@ -266,7 +285,7 @@ describe('RefundService.refund', () => {
 | Scenario | Tool | Rule |
 |:---|:---|:---|
 | External HTTP API calls | `nock` (pytest: `respx` / `responses`) | Mock at network level, not at the service layer |
-| Internal module methods | `jest.spyOn()` | Prefer spyOn over jest.mock() for better restore control |
+| Dependencies of the unit (models, clients) | `jest.spyOn()` | Prefer spyOn over jest.mock() for better restore control |
 | Full module mock | `jest.mock('../../src/models/...')` | Only when spyOn is insufficient |
 | Timers / Date | `jest.useFakeTimers()` | Always restore with `jest.useRealTimers()` after |
 
@@ -274,7 +293,9 @@ describe('RefundService.refund', () => {
 - Real outbound network is blocked in tests (Section 2c). Never re-enable it to "make a test pass" — add the missing mock.
 - Always call `nock.cleanAll()` or `jest.restoreAllMocks()` in `afterEach`
 - Simulate **error scenarios**, not just the happy path
-- **Do NOT over-mock internal services** in integration tests — that defeats validation
+- **Never mock the unit under test**, including its own methods.
+- **Integration tests**: mock only external I/O (third-party HTTP, time, randomness); app layers and the test DB stay real.
+- **Unit tests**: mock the unit's dependencies and assert on what was sent to them (Section 6). An assertion that only checks a value the test's own mock returned proves nothing.
 
 ---
 
@@ -366,4 +387,44 @@ project/
 - **Unit tests**: Co-located next to target files (or `__tests__/` subfolder)
 - **Integration tests**: Centralized under `tests/integration/`
 - Test files must use `.test.js` or `.spec.js` suffix (pytest: `test_*.py`)
-- **CI rule**: Test failures block merging. `test.skip` is strictly prohibited in production branches.
+- **CI rule**: Test failures block merging. Skipping or weakening a test: Section 12.
+
+---
+
+## 12. Test Integrity
+
+A failing test is evidence. Suspect the implementation first, then the test setup, the assertion last.
+
+**Ask first** (say why, wait for approval) before any change that makes a check easier to pass:
+- changing an expected value, or loosening an assertion (exact value → `toBeDefined`, fewer fields checked)
+- `skip` / `only` / `todo`, or deleting a test
+- coverage settings: thresholds, include / exclude lists
+- suppression comments, including coverage ignores: the `coding-standards` skill, Section 10
+- changing product code only so a test passes, outside the requested behaviour
+
+Exception: when the user asked to change a behaviour (e.g. a fee from 0% to 5%), update the assertions that describe it without asking, and list each changed assertion in the report.
+
+No approval is needed for adding tests or making assertions stricter. If an assertion looks wrong, stop and show expected vs actual and why — do not edit it.
+
+**Exact assertions**: every test has at least one assertion on a concrete output value, state change (e.g. the DB row) or call argument. `toBeDefined`, `toBeTruthy`, `toBeFalsy`, `not.toThrow`, `toHaveBeenCalled()` without arguments, or a status code alone do not count. Check: would this assertion fail if the code produced the wrong value?
+
+**Case categories**: before writing tests for a function, list its cases as
+
+- normal
+- boundary — empty, null, 0, limit, exactly at the limit, duplicate or concurrent request
+- error — invalid input, upstream failure, timeout, no permission
+
+Each category gets tests or a one-line `N/A: <reason>` (e.g. a CRUD proxy, Section 1). Concurrency needs an integration test against the test DB (e.g. two refunds of one order in `Promise.all`, then assert only one succeeded) — mocks cannot show a race.
+
+**Many targets** (several functions, or a coverage goal): list the functions / branches first — in the tool's task list if it has one, otherwise in chat — and tick each off.
+
+---
+
+## 13. Before Reporting
+
+- [ ] Tests ran in this task; the summary line and failing test names are quoted verbatim from the output
+- [ ] Coverage numbers (when coverage was run) are copied from the report, not estimated
+- [ ] Nothing from Section 12's ask-first list was done without approval; assertions changed under its exception are listed
+- [ ] Every new test has an exact assertion; every case category is tested or marked N/A with a reason
+- [ ] New tests follow Sections 4, 7 and 11, and reuse existing setup / helpers instead of duplicating them
+- [ ] Anything not run or not covered is stated as unverified

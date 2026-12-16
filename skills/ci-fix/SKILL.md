@@ -190,7 +190,7 @@ Then hand over to the `git-commit` skill (the user stages; you propose the messa
 | ❌ DON'T | ✅ DO |
 |:---|:---|
 | Guess the fix without reading CI logs | Always read the actual failure output first |
-| `test.skip` failing tests to pass CI | Fix the root cause |
+| Skip tests, loosen assertions, add excludes, lower coverage thresholds or add suppression comments to pass CI | Fix the root cause; if a check itself seems wrong, ask first (`testing` skill, Section 12) |
 | Hardcode secrets in workflow files | Use `${{ secrets.VAR_NAME }}` |
 | `git push -f` to "retry" CI | Push a proper fix commit |
 | Fix lint and logic in the same commit | Separate commits for lint vs logic changes |
