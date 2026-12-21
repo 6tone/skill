@@ -13,7 +13,7 @@ This document restricts the AI agent's terminal and system-level behaviors to pr
 
 ## 1. Package Management (Any Package Manager)
 
-For any package management operation — npm, pnpm, yarn, pip or any other manager — the AI **must propose a plan first and wait for explicit user approval** before executing. The npm commands below are examples; the same applies to `pnpm install` / `add` / `remove` / `update`, `yarn add` / `remove` / `upgrade`, `pip install` / `uninstall`, and one-off runners such as `pnpm dlx`, `yarn dlx`, `pipx run`.
+For any package management operation — npm, pnpm, yarn, pip or any other manager — the AI **must propose a plan first and wait for explicit user approval** before executing. The npm commands below are examples; the same applies to `pnpm install` / `add` / `remove` / `update`, `yarn add` / `remove` / `upgrade`, `pip install` / `uninstall`, and one-off runners such as `pnpm dlx`, `yarn dlx`, `bunx`, `pipx run`.
 
 | Prohibited Autonomous Command | Reason |
 |:---|:---|

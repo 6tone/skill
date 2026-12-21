@@ -4,7 +4,7 @@
 > Keep this file short (target < 150 lines, hard limit 24KB): anything needed only for some tasks belongs in a skill.
 > This file is owned by the project. Re-running the skill pack's install never overwrites it.
 
-<!-- pack-template: v2.9 — install warns when this differs from the pack's template. After merging a newer template by hand, update the version here. -->
+<!-- pack-template: v2.10 — install warns when this differs from the pack's template. After merging a newer template by hand, update the version here. -->
 
 ---
 
@@ -79,7 +79,7 @@
 ## 4. Hard Rules (No Exceptions)
 
 1. **No autonomous git writes**: never `git add`, `git commit`, `git push` without an explicit user instruction. Never `git add .` / `-A` / `--all`, `git commit -a`, `git push --force` / `--force-with-lease`. Ask, and run only after the user agrees, before `git reset --hard`, `git branch -D`, `git clean`, `git restore`, `git checkout .` / `git checkout -- <path>`, `git stash drop` / `clear` (they discard work or history).
-2. **No autonomous package management**: with any package manager (npm, pnpm, yarn, pip, …), never install, add, update or remove packages without approval — including `npm i`, `npm ci`, `pnpm install`. Running a package the project has not installed (`npx`, `pnpm dlx`, `yarn dlx`, `pipx run`) also needs asking first: it downloads and runs third-party code. Piping a downloaded script into a shell (`curl … | bash`, `irm … | iex`) is the same: download it, show it, and run it only after approval.
+2. **No autonomous package management**: with any package manager (npm, pnpm, yarn, pip, …), never install, add, update or remove packages without approval — including `npm i`, `npm ci`, `pnpm install`. Running a package the project has not installed (`npx`, `pnpm dlx`, `yarn dlx`, `bunx`, `pipx run`) also needs asking first: it downloads and runs third-party code. Piping a downloaded script into a shell (`curl … | bash`, `irm … | iex`) is the same: download it, show it, and run it only after approval.
 3. **No secrets in code or output**: keys, passwords and secret URLs come from `.env`; keep `.env.example` with blank values. Never print a secret value in chat, logs, commit messages or PR text — refer to it by variable name only.
 4. **Never edit or delete files inside `.git/` directly** (git commands are governed by Rule 1). **Never modify or delete** `.env` or `.vscode/`. When `.env` needs a new key, give the user the exact line to add. No `rm -rf` / `Remove-Item -Recurse -Force` outside `node_modules` without listing targets and getting confirmation.
 5. **No production access** from any tool on this machine (terminal, scripts, web-fetch or browser tools): no direct production DB writes, no requests to production APIs.
