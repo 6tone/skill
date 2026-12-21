@@ -7,6 +7,8 @@ description: Restrict AI terminal, file system, git, database, and outbound netw
 
 This document restricts the AI agent's terminal and system-level behaviors to prevent irreversible damage.
 
+> **AGENTS.md missing or unfilled** (no file, or its Section 2 still holds `[...]` placeholders): no host counts as a test endpoint or a known target — notify before every request that leaves this machine (6.2), except localhost and the reputable companies listed in 6.2. Schema changes, new top-level directories and docker / CI config changes need approval, as in the Red zone. Tell the user once that `AGENTS.md` is missing or unfilled.
+
 ---
 
 ## 1. Package Management (Any Package Manager)
