@@ -147,9 +147,12 @@ Any code that fetches a URL derived from input — BFF proxies, crawlers, webhoo
 
 ```js
 // ✅ Correct: fixed upstream, only the path comes from the request
-const UPSTREAM = new URL(process.env.UPSTREAM_BASE_URL);
+const UPSTREAM = new URL(process.env.UPSTREAM_BASE_URL); // ends with "/", e.g. https://api.example.com/v1/
 const target = new URL(req.params.path, UPSTREAM);
-if (target.origin !== UPSTREAM.origin) throw new AppError('SYSTEM_UPSTREAM_FORBIDDEN', 400);
+// Same origin is not enough: "/admin" or "../admin" resolves outside /v1/ on the same host
+if (target.origin !== UPSTREAM.origin || !target.pathname.startsWith(UPSTREAM.pathname)) {
+  throw new AppError('SYSTEM_UPSTREAM_FORBIDDEN', 400, 'The requested upstream path is not allowed.');
+}
 
 // ❌ Prohibited: fetching whatever URL the client sends
 await axios.get(req.query.url);
