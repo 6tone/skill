@@ -6,7 +6,9 @@
 #                      templates/glossary.md -> docs/glossary.md (only when missing)
 #   Adapters:          adapters/<tool>/install.txt adds what one AI tool needs. Every
 #                      adapter is applied unless --tools names a subset.
-#   Existing project files are never edited. Install reports when they are behind:
+#   Skill folders belong to the pack: same-name skills are replaced, and project skills
+#   that are not in the pack are listed, never deleted. The project's own files (AGENTS.md,
+#   glossary, adapter rules files) are never edited. Install reports when they are behind:
 #   a pack-template version mismatch in AGENTS.md, template rules missing from an
 #   adapter's rules file, and a missing required line.
 #
@@ -15,15 +17,23 @@ set -euo pipefail
 
 pack="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-target_arg="."
+usage="Usage: bash install.sh [target-dir] [--tools claude-code,antigravity]"
+target_arg=""
 tools=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --tools)   tools="${2:?--tools needs a comma-separated list}"; shift 2 ;;
     --tools=*) tools="${1#--tools=}"; shift ;;
-    *)         target_arg="$1"; shift ;;
+    -*)        echo "Unknown option '$1'. $usage" >&2; exit 1 ;;
+    *)
+      if [ -n "$target_arg" ]; then
+        echo "Only one target directory is allowed (got '$target_arg' and '$1'). $usage" >&2
+        exit 1
+      fi
+      target_arg="$1"; shift ;;
   esac
 done
+target_arg="${target_arg:-.}"
 target="$(cd "$target_arg" && pwd)"
 
 if [ "$target" = "$pack" ]; then
@@ -58,6 +68,12 @@ install_skills() {  # $1 = destination dir relative to target
     count=$((count + 1))
   done
   echo "skills  -> $1 ($count skills)"
+  # Skills the pack no longer has (removed or renamed) stay behind: list them, never delete
+  for skill in "$root"/*/; do
+    [ -d "$skill" ] || continue
+    name="$(basename "$skill")"
+    [ -d "$pack/skills/$name" ] || echo "WARNING: $1/$name is not in the pack (removed, renamed, or the project's own skill). Delete it by hand if it came from the pack." >&2
+  done
 }
 
 existed=0

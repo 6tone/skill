@@ -11,7 +11,9 @@
   Adapters (adapters/<tool>/install.txt) add what one AI tool needs: a second skills
   folder, an entry file, a permission rules file, reminders. Every adapter is applied
   unless -Tools names a subset.
-  Existing project files are never edited. Install reports when they are behind:
+  Skill folders belong to the pack: same-name skills are replaced, and project skills
+  that are not in the pack are listed, never deleted. The project's own files (AGENTS.md,
+  glossary, adapter rules files) are never edited. Install reports when they are behind:
   a pack-template version mismatch in AGENTS.md, template rules missing from an
   adapter's rules file, and a missing required line.
 
@@ -21,6 +23,8 @@
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File C:\path\to\skill-pack\install.ps1 -Target . -Tools claude-code,antigravity
 #>
+# CmdletBinding makes a mistyped parameter (e.g. -Toolz) an error instead of being ignored
+[CmdletBinding()]
 param(
   [string]$Target = (Get-Location).Path,
   [string[]]$Tools
@@ -60,6 +64,13 @@ function Install-Skills([string]$RelDir) {
     Copy-Item -LiteralPath $skill.FullName -Destination $dest -Recurse
   }
   Write-Host "skills  -> $RelDir ($($skills.Count) skills)"
+  # Skills the pack no longer has (removed or renamed) stay behind: list them, never delete
+  $packNames = @($skills | ForEach-Object { $_.Name })
+  foreach ($dir in @(Get-ChildItem -LiteralPath $root -Directory)) {
+    if ($packNames -notcontains $dir.Name) {
+      Write-Warning "$RelDir/$($dir.Name) is not in the pack (removed, renamed, or the project's own skill). Delete it by hand if it came from the pack."
+    }
+  }
 }
 
 # Returns $true when the destination already existed (and was left untouched)
