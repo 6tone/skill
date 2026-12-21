@@ -73,7 +73,6 @@ The following read-only git commands may be executed autonomously without user a
   - `db.dropDatabase()`
   - `db.collection.deleteMany({})`
   - Any batch delete/overwrite scripts
-- Prohibited from executing untrusted external scripts directly using `curl | bash` or `wget | bash`.
 
 ---
 
@@ -83,6 +82,7 @@ The following read-only git commands may be executed autonomously without user a
 |:---|:---|:---|
 | `kill -9 <PID>` (Non-project process) | Linux / macOS | Prohibited from terminating unknown processes |
 | `taskkill /F /PID <PID>` | Windows PowerShell | Same as above |
+| Piping a download into a shell: `curl … \| bash`, `wget … \| sh`, `irm … \| iex` (`Invoke-RestMethod` into `Invoke-Expression`) | All | Runs downloaded code unread. Download the script to a file, show it to the user, and run it only after approval (`AGENTS.md` Rule 2) |
 | Persisting env vars: appending `export VAR=value` to `~/.bashrc` / `~/.zshrc` / `~/.profile` | Linux / macOS / Git Bash | Project variables belong in `.env`, which the agent never edits: give the user the exact line to add (`AGENTS.md` Rule 4) and add the key with a blank value to `.env.example` |
 | `setx VAR value` / `[Environment]::SetEnvironmentVariable(..., 'User' or 'Machine')` | Windows | Same as above |
 

@@ -4,7 +4,7 @@
 > Keep this file short (target < 150 lines, hard limit 24KB): anything needed only for some tasks belongs in a skill.
 > This file is owned by the project. Re-running the skill pack's install never overwrites it.
 
-<!-- pack-template: v2.7 — install warns when this differs from the pack's template. After merging a newer template by hand, update the version here. -->
+<!-- pack-template: v2.8 — install warns when this differs from the pack's template. After merging a newer template by hand, update the version here. -->
 
 ---
 
@@ -77,10 +77,10 @@
 ## 4. Hard Rules (No Exceptions)
 
 1. **No autonomous git writes**: never `git add`, `git commit`, `git push` without an explicit user instruction. Never `git add .` / `-A` / `--all`, `git commit -a`, `git push --force` / `--force-with-lease`. Ask, and run only after the user agrees, before `git reset --hard`, `git branch -D`, `git clean`, `git restore`, `git checkout .` / `git checkout -- <path>`, `git stash drop` / `clear` (they discard work or history).
-2. **No autonomous package management**: with any package manager (npm, pnpm, yarn, pip, …), never install, add, update or remove packages without approval — including `npm i`, `npm ci`, `pnpm install`. Running a package the project has not installed (`npx`, `pnpm dlx`, `yarn dlx`, `pipx run`) also needs asking first: it downloads and runs third-party code.
+2. **No autonomous package management**: with any package manager (npm, pnpm, yarn, pip, …), never install, add, update or remove packages without approval — including `npm i`, `npm ci`, `pnpm install`. Running a package the project has not installed (`npx`, `pnpm dlx`, `yarn dlx`, `pipx run`) also needs asking first: it downloads and runs third-party code. Piping a downloaded script into a shell (`curl … | bash`, `irm … | iex`) is the same: download it, show it, and run it only after approval.
 3. **No secrets in code or output**: keys, passwords and secret URLs come from `.env`; keep `.env.example` with blank values. Never print a secret value in chat, logs, commit messages or PR text — refer to it by variable name only.
 4. **Never edit or delete files inside `.git/` directly** (git commands are governed by Rule 1). **Never modify or delete** `.env` or `.vscode/`. When `.env` needs a new key, give the user the exact line to add. No `rm -rf` / `Remove-Item -Recurse -Force` outside `node_modules` without listing targets and getting confirmation.
-5. **No production access** from any tool on this machine (terminal, scripts, web-fetch or browser tools): no direct production DB writes, no requests to production APIs, no `curl | bash`.
+5. **No production access** from any tool on this machine (terminal, scripts, web-fetch or browser tools): no direct production DB writes, no requests to production APIs.
 6. **No new top-level directories** without approval.
 7. **Protect the user's real IP**: before connecting from the user's computer (curl, wget, `Invoke-WebRequest`, web-fetch tools, browser tools, scripts, network-hitting tests) to a site that is sensitive or illegal in Taiwan, restricts Taiwan IPs, is a network target (Section 2), or is small / unknown, tell the user the host, command and purpose, remind them to check whether the VPN should be on (and which exit region, if you know the site needs one), and wait for their go-ahead. If the target blocks the request (403, 429, CAPTCHA, region block), stop and report — do not retry, and do not change IP, proxy or region on your own. Neither a VPN nor the user's go-ahead lifts Rule 5: production is operated by the user. No notice is needed for websites and content run by reputable companies themselves (e.g. GitHub, Google, AWS, Cloudflare, npm, PyPI, Microsoft, OpenAI, Anthropic) or for the test endpoints in Section 2. A third-party site is judged by who runs it, not by its host or CDN. When the agent runs elsewhere (cloud session, remote host, CI), no notice is needed, but say which machine the request leaves from. When unsure, notify.
 8. **No remote shells**: never run `ssh`, `scp`, `rsync` or any other remote login or copy. The user handles servers and host environments. When a step has to run on a server, write the exact command and why it is needed; the user runs it and shares the output.
