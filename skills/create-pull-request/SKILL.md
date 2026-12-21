@@ -83,7 +83,7 @@ Follow the same Commitizen convention as the `git-commit` skill:
 ```
 feat(auth): 新增 JWT 過期自動登出機制
 fix(order): 修正訂單數量為零時未回傳錯誤的問題
-refactor(api): split paymentService into charge / refund functions
+refactor(api): 將 paymentService 拆分為 charge 與 refund 函式
 ```
 
 ---
@@ -207,8 +207,7 @@ glab mr create `
   --title "feat(auth): 新增 JWT 過期自動登出機制" `
   --description $description `
   --target-branch $base `
-  --source-branch $branch `
-  --remove-source-branch
+  --source-branch $branch
 
 Remove-Item $bodyFile
 ```
@@ -226,11 +225,12 @@ glab mr create \
   --title "feat(auth): 新增 JWT 過期自動登出機制" \
   --description "$(cat "$body_file")" \
   --target-branch "$base" \
-  --source-branch "$(git branch --show-current)" \
-  --remove-source-branch
+  --source-branch "$(git branch --show-current)"
 
 rm "$body_file"
 ```
+
+> No `--remove-source-branch`: whether the source branch is deleted after merge is the repository's setting (or the user's choice when merging), not the agent's. Add it only when the user asks.
 
 ---
 
