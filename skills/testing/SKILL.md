@@ -1,6 +1,6 @@
 ---
 name: testing
-description: Write, run, and debug tests following AAA structure with proper mocking, network isolation and coverage targets. Examples use Jest + Nock (Node.js) with pytest equivalents; adapt the runner, mock library and DB setup to the stack declared in AGENTS.md (Vitest, pytest, Go testing, ...). Use when adding features that need tests, fixing failing tests, setting up the test environment, choosing which test type to write, or before changing an assertion, skipping a test or touching coverage settings.
+description: Write, run, and debug tests following AAA structure with proper mocking, network isolation and coverage targets. Examples use Jest + Nock (Node.js) with pytest equivalents; adapt the runner, mock library and DB setup to the stack declared in AGENTS.md (Vitest, pytest, Go testing, ...). Use when adding features that need tests, fixing failing tests, setting up the test environment, choosing which test type to write, or before changing an assertion, skipping a test or touching coverage settings. A test that passes locally but fails only in CI: use the `ci-fix` skill first.
 ---
 
 # Testing — Testing Execution Handbook
@@ -70,7 +70,7 @@ cp .env.example .env.test
 // Runs before every test file, ahead of any require of the app, so the app connects to the same DB.
 require('dotenv').config({ path: '.env.test' });
 
-// Fail before any test or app code runs — the safest point. Remove this block if HAS_DATABASE = false.
+// Fail before any test or app code runs — the safest point. Remove this block if HAS_DATABASE = false (AGENTS.md, Project Context).
 // The app must read this same DB_URI (not .env, not another variable name).
 const dbUri = process.env.DB_URI;
 if (!dbUri || !/_test(_\d+)?$/.test(new URL(dbUri).pathname)) {
@@ -94,7 +94,7 @@ process.env.DB_URI = url.toString();
 
 ```js
 const nock = require('nock');
-const mongoose = require('mongoose'); // Remove the DB block if HAS_DATABASE = false
+const mongoose = require('mongoose'); // Remove the DB block if HAS_DATABASE = false (AGENTS.md, Project Context)
 
 // Block every real outbound request; only localhost is allowed.
 // A test that forgets a mock fails fast instead of hitting a real site
@@ -152,7 +152,8 @@ pytest: `pytest`, `pytest path/to/test_file.py`, `pytest -k "returns_token"`, `p
 
 ## 4. Arrange-Act-Assert (AAA) Structure
 
-All tests **must** follow AAA with blank lines separating the three phases:
+All tests **must** follow AAA with blank lines separating the three phases.
+Exception: when asserting that a call throws or rejects, Act and Assert share one statement (`await expect(fn()).rejects...`, `expect(() => fn()).toThrow(...)`) — mark it `// Act + Assert` (Section 6).
 
 ```js
 const jwt = require('jsonwebtoken');
@@ -355,7 +356,8 @@ describe('RefundService.refund', () => {
 | Module Type | Requirement |
 |:---|:---|
 | Money / balance mutations, payments, refunds | **90%+ branch + statement coverage** |
-| API Routes (CRUD) | Minimum: 1 happy path + 1 error path |
+| API routes with logic (validation, branching, DB writes) | Minimum: 1 happy path + 1 error path |
+| Pure proxy pass-through | 1 happy-path integration test (Section 1) |
 | Utilities (`lib/`) | All critical paths and edge cases |
 | Frontend UI Components | Interactive behaviors (clicks, inputs); visual-only is optional |
 
