@@ -11,9 +11,12 @@
   Adapters (adapters/<tool>/install.txt) add what one AI tool needs: a second skills
   folder, an entry file, a permission rules file, reminders. Every adapter is applied
   unless -Tools names a subset.
-  Skill folders belong to the pack: same-name skills are replaced, and project skills
-  that are not in the pack are listed, never deleted. The project's own files (AGENTS.md,
-  glossary, adapter rules files) are never edited. Install reports when they are behind:
+  Project skills: docs/agent-skills/<name>/SKILL.md (committed with the project) is
+  copied to every skills folder with a "generated copy" note; a name that clashes with
+  a pack skill stops the install.
+  Installed skill folders are copies: same-name skills are replaced, and folders that are
+  in neither the pack nor docs/agent-skills are listed, never deleted. The project's own
+  files (AGENTS.md, glossary, docs/agent-skills, adapter rules files) are never edited. Install reports when they are behind:
   a pack-template version mismatch in AGENTS.md, template rules missing from an
   adapter's rules file, and a missing required line.
 
@@ -52,23 +55,76 @@ foreach ($tool in $Tools) {
 }
 
 $skills = @(Get-ChildItem -LiteralPath (Join-Path $Pack 'skills') -Directory)
+$packNames = @($skills | ForEach-Object { $_.Name })
+
+# Project skills: docs/agent-skills/<name>/SKILL.md is the source (committed with the
+# project); install copies them next to the pack skills and never edits the source.
+$projectSkillDir = 'docs/agent-skills'
+$projectSkills = @()
+$projectRoot = Join-Path $Target $projectSkillDir
+if (Test-Path -LiteralPath $projectRoot -PathType Container) {
+  foreach ($item in @(Get-ChildItem -LiteralPath $projectRoot -Force)) {
+    if (-not $item.PSIsContainer) {
+      Write-Warning "$projectSkillDir/$($item.Name) is not a skill folder; skipped."
+      continue
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $item.FullName 'SKILL.md') -PathType Leaf)) {
+      Write-Warning "$projectSkillDir/$($item.Name) has no SKILL.md; skipped."
+      continue
+    }
+    if ($packNames -contains $item.Name) {
+      throw "$projectSkillDir/$($item.Name) has the same name as a pack skill. Rename it (project skills start with 'project-')."
+    }
+    if (-not $item.Name.StartsWith('project-')) {
+      Write-Warning "$projectSkillDir/$($item.Name) does not start with 'project-'. Rename it so it can never clash with a pack skill."
+    }
+    $projectSkills += $item
+  }
+}
+$projectNames = @($projectSkills | ForEach-Object { $_.Name })
+$noFrontmatter = @()
+
+# Marks an installed project skill as a copy, right after its frontmatter
+function Add-CopyNote([string]$SkillFile, [string]$Name) {
+  $bytes = [IO.File]::ReadAllBytes($SkillFile)
+  $hasBom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
+  $utf8 = New-Object System.Text.UTF8Encoding $hasBom
+  $text = [IO.File]::ReadAllText($SkillFile, $utf8)
+  $m = [regex]::Match($text, '\A---[ \t]*\r?\n([\s\S]*?\r?\n)?---[ \t]*(\r?\n|\r?\z)')
+  if (-not $m.Success) {
+    # Warn once, not once per skills folder
+    if ($script:noFrontmatter -notcontains $Name) {
+      Write-Warning "$projectSkillDir/$Name/SKILL.md has no frontmatter (name, description); copied without the copy note."
+      $script:noFrontmatter += $Name
+    }
+    return
+  }
+  $nl = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
+  $head = $m.Value
+  # Closing --- at the end of the file: finish its line before the note
+  if ($head.EndsWith("`r")) { $head += "`n" } elseif (-not $head.EndsWith("`n")) { $head += $nl }
+  $note = "<!-- Generated copy. Edit $projectSkillDir/$Name/SKILL.md and re-run install. -->"
+  [IO.File]::WriteAllText($SkillFile, $head + $note + $nl + $text.Substring($m.Length), $utf8)
+}
 
 function Install-Skills([string]$RelDir) {
   $root = Join-Path $Target $RelDir
   New-Item -ItemType Directory -Force -Path $root | Out-Null
-  foreach ($skill in $skills) {
+  foreach ($skill in @($skills) + @($projectSkills)) {
     $dest = Join-Path $root $skill.Name
     if (Test-Path -LiteralPath $dest) {
       Remove-Item -LiteralPath $dest -Recurse -Force
     }
     Copy-Item -LiteralPath $skill.FullName -Destination $dest -Recurse
   }
-  Write-Host "skills  -> $RelDir ($($skills.Count) skills)"
-  # Skills the pack no longer has (removed or renamed) stay behind: list them, never delete
-  $packNames = @($skills | ForEach-Object { $_.Name })
+  foreach ($skill in $projectSkills) {
+    Add-CopyNote (Join-Path (Join-Path $root $skill.Name) 'SKILL.md') $skill.Name
+  }
+  Write-Host "skills  -> $RelDir ($($skills.Count) pack, $($projectSkills.Count) project)"
+  # Skills that are gone from the pack and from docs/agent-skills stay behind: list them, never delete
   foreach ($dir in @(Get-ChildItem -LiteralPath $root -Directory)) {
-    if ($packNames -notcontains $dir.Name) {
-      Write-Warning "$RelDir/$($dir.Name) is not in the pack (removed, renamed, or the project's own skill). Delete it by hand if it came from the pack."
+    if ($packNames -notcontains $dir.Name -and $projectNames -notcontains $dir.Name) {
+      Write-Warning "$RelDir/$($dir.Name) is not in the pack or $projectSkillDir (removed, renamed, or added by hand). Delete it by hand, or move a project skill to $projectSkillDir."
     }
   }
 }

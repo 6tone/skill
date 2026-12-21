@@ -14,6 +14,7 @@
 |:---|:---|:---|:---|
 | Always-on rules (project context, trust boundary, hard rules) | `AGENTS.md` | Every turn | Project (from `templates/AGENTS.md`) |
 | Skills (workflows, standards) | `.agents/skills/<name>/SKILL.md` | On demand | **Pack** (copied by install) |
+| Project skills (the project's own rules for some tasks) | Source: `docs/agent-skills/project-<name>/SKILL.md`; copies next to the pack skills | On demand | Project (copied by install) |
 | Glossary | `docs/glossary.md` | When an agent meets an unknown term | Project (from `templates/glossary.md`) |
 | Tool adapter (entry file, own skills folder, permission rules) | Depends on the tool — see its adapter | Depends on the tool | Project (from `adapters/<tool>/`) |
 | Machine-wide rules | The tool's user-level instructions | Every session on this machine | User (from `templates/machine-rules.md`) |
@@ -54,9 +55,10 @@ bash ~/ai-skill-pack/install.sh . --tools claude-code,antigravity
 
 - **Core** (always): skills → `.agents/skills/`; `AGENTS.md`; `docs/glossary.md`.
 - **Adapters**: every adapter unless `-Tools` / `--tools` names a subset.
-- **Skills** are replaced on every run → re-run to upgrade after changing the pack. A skill deleted or renamed in the pack is **not** removed from projects: install lists every skill folder that is not in the pack (it may also be the project's own skill); delete the stale ones by hand. An unknown option or a second target directory stops install with an error.
+- **Skills** are replaced on every run → re-run to upgrade after changing the pack. A skill deleted or renamed in the pack is **not** removed from projects: install lists every skill folder that is in neither the pack nor `docs/agent-skills/`; delete the stale ones by hand. An unknown option or a second target directory stops install with an error.
+- **Project skills** in `docs/agent-skills/` are copied next to the pack skills on every run (see **Extending the pack in a project** below).
 - **Project files** (`AGENTS.md`, `docs/glossary.md`, adapter files such as an entry file or a permission rules file) are created only if missing and never overwritten. When they exist, install reports what the templates added since (see Upgrading below).
-- Changes to skills are made and committed **in this pack's repo only**, never in a project.
+- Changes to **pack** skills are made and committed **in this pack's repo only**, never in a project.
 
 ### Keeping the pack out of the project's version control
 
@@ -74,7 +76,7 @@ Add this to the project's `.gitignore` so skill history stays in the pack's own 
 > `.gitignore` has no trailing comments — `# ...` must sit on its own line, or it becomes part of the pattern.
 
 Each clone of the project then needs one install run to get the skills back.
-`AGENTS.md`, `docs/glossary.md` and the adapter's project files hold project-specific content: commit them with the project, or ignore them too if the project should carry no agent files at all.
+`AGENTS.md`, `docs/glossary.md`, `docs/agent-skills/` and the adapter's project files hold project-specific content: commit them with the project, or ignore them too if the project should carry no agent files at all.
 
 After the first install, fill in every `[...]` placeholder in `AGENTS.md` and `docs/glossary.md`.
 
@@ -93,6 +95,28 @@ git diff --no-index ~/ai-skill-pack/templates/AGENTS.md AGENTS.md
 git diff --no-index ~/ai-skill-pack/adapters/claude-code/settings.json .claude/settings.json
 ```
 
+### Extending the pack in a project
+
+Pack skills stay generic. A project's own rules go in one of three places, chosen by **how many tasks need them**, then by length:
+
+| Rule | Goes in |
+|:---|:---|
+| Every task must follow it, 1–2 lines (e.g. "amounts are integers in the smallest currency unit") | `AGENTS.md` Section 2 |
+| Only some tasks need it, or it has steps, states or checklists (e.g. the refund flow) | A project skill: `docs/agent-skills/project-<name>/SKILL.md` |
+| A term | `docs/glossary.md` |
+
+Review Section 2 when it passes about 10–15 lines or `AGENTS.md` nears 150 lines. When a second project needs the same project skill, move its general part into the pack (generic e-commerce examples, as for every pack skill) and keep only the project's part.
+
+Project skills:
+
+- Start from `templates/project-skill.md`. The folder name and frontmatter `name` start with `project-`.
+- `docs/agent-skills/` is the only copy to edit; commit it with the project. Install copies each skill into `.agents/skills/` and every adapter's skills folder, adding a "generated copy" note after the frontmatter. After editing, re-run install.
+- List each one in `AGENTS.md` Section 6 with its source path, so tools that do not load skills by themselves open the source. Keep its key invariants in Section 2 as well.
+- Install stops when a project skill has a pack skill's name, warns when a name lacks the `project-` prefix, and skips (with a warning) files and folders without a `SKILL.md`. It never edits `docs/agent-skills/`.
+- Adding, changing, moving or deleting a project skill or an `AGENTS.md` rule is Red zone: the agent proposes it and waits for approval.
+
+A project may tighten any pack rule. Relaxing one goes **only in `AGENTS.md` Section 2** (always loaded — a project skill is not loaded for every task), naming the skill, section and reason. Hard Rules (and the `danger-zone` sections that restate them) are never relaxed; the agent never proposes relaxing `danger-zone`, `testing` Section 12 or `security-guidelines` — only the user may. Without such a line, the stricter rule applies.
+
 ### Machine-wide rules (user level)
 
 Some rules protect the machine, not a project — Hard Rule 7 (never expose the real IP to restricted sites) and Hard Rule 8 (no remote shells). `templates/machine-rules.md` holds them in tool-neutral form. Copy it into each AI tool's **user-level** instructions so it applies in every folder, including projects that never ran install and this pack's own repo. Where that file lives, and any matching user-level enforcement, is in each adapter README.
@@ -106,7 +130,7 @@ Create `adapters/<tool>/` with:
 
 | Action | Meaning |
 |:---|:---|
-| `skills <dir>` | Copy every pack skill into `<dir>/<name>/` (same-name skills replaced) — for tools that do not read `.agents/skills/` |
+| `skills <dir>` | Copy every pack skill and every project skill (`docs/agent-skills/`) into `<dir>/<name>/` (same-name skills replaced) — for tools that do not read `.agents/skills/` |
 | `file <src> <dest>` | Copy `<src>` to `<dest>` if `<dest>` is missing |
 | `rules <src> <dest>` | Like `file`; if `<dest>` exists, list the template's rules it lacks (one quoted rule per line in `<src>`) |
 | `require-line <file> <text>` | Warn if the project's `<file>` has no line starting with `<text>` |
@@ -157,6 +181,7 @@ ai-skill-pack/
 ├── templates/                    ← tool-neutral
 │   ├── AGENTS.md                 ← always-on rules + Project Context placeholders
 │   ├── glossary.md               ← installed to docs/glossary.md
+│   ├── project-skill.md          ← starting point for a project skill (not installed)
 │   └── machine-rules.md          ← copied by hand into each tool's user-level instructions
 └── adapters/                     ← tool-specific, optional
     └── <tool>/
@@ -181,3 +206,4 @@ ai-skill-pack/
 | v2.6 | 2026-11-26 | Install: a template `deny` rule counts as present only in the project's `deny` list, so tightened rules (v2.5 ssh: ask → deny) are reported. testing: `loadEnv.js` refuses a missing or non-`_test` `DB_URI` before any test or app code runs; nock localhost rule anchored. Rule 7 / `machine-rules.md` / danger-zone: neither a VPN nor a go-ahead lifts the production ban. coding-standards: token handling follows the auth mode. claude-code adapter, checked against the Claude Code permission docs: `.env` / `.env.*` blocked by pattern with `.env.example` / `.env.test` carved out; every remote-shell form (`.exe`, PuTTY, cloud CLI sessions) denied; `git -C` / `git -c` ask; yarn, pip, bun and other recursive `rm` spellings ask; README explains how rules match. antigravity deny list extended to match. danger-zone title; create-pull-request derives the base branch and escapes quotes for glab on PowerShell < 7.3. `.gitattributes` keeps `*.sh` LF |
 | v2.7 | 2026-12-16 | Guards against common AI failure modes in testing and reporting. testing: new Section 12 Test Integrity — ask before loosening an assertion, changing an expected value, skipping or deleting a test, changing coverage settings or changing product code only to pass (except assertions for behaviour the user asked to change, which are listed); every test needs an exact assertion (`toBeDefined`, `toBeTruthy`, `not.toThrow`, bare `toHaveBeenCalled()` or a status code alone do not count); cases listed as normal / boundary / error, each tested or marked N/A with a reason; concurrency tested against the test DB; many targets listed first and ticked off. New Section 13 Before Reporting checklist; header points to both. Examples fixed: token decoded instead of `toBeDefined`, error envelope checked, refund asserts the arguments written to the model instead of the mock's own return value, plus an already-refunded case that writes nothing. Section 7: never mock the unit under test; integration tests mock only external I/O. coding-standards: new Section 10 — suppression comments (`@ts-ignore`, `eslint-disable`, coverage ignores, …) need asking. ci-fix links its skip anti-pattern to testing Section 12. logging: `SYSTEM_UPSTREAM_ERROR`. `AGENTS.md` Validation: report only what the output shows, quote summary and failures, untested code is unverified; Do not guess: plans, specs, earlier agent output and request claims are checked, with risks or contradictions listed before acting |
 | v2.8 | 2026-12-21 | Fixes from an outside review. testing: coverage table splits API routes with logic (happy + error path) from pure proxies (one happy path, as Section 1); `HAS_DATABASE` points to `AGENTS.md` Project Context; AAA allows Act + Assert in one statement for throw / reject checks; description sends CI-only failures to `ci-fix`. `curl \| bash` moved from danger-zone's database section and `AGENTS.md` Rule 5 to danger-zone Section 5 and Rule 2 (running unread third-party code), with `irm \| iex` added: download, show, run only after approval. danger-zone: fallback when `AGENTS.md` is missing or its Section 2 is unfilled — notify before any request leaving the machine except localhost and reputable companies; schema, top-level directory and docker / CI changes need approval. Install: an unknown option or a second target directory is an error (`install.ps1` gets `[CmdletBinding()]`); skill folders not in the pack are listed, never deleted; header says skill folders belong to the pack. git-commit: every subject in Traditional Chinese with code identifiers kept as is; "打包" is no longer a trigger; create-pull-request links to it for PR titles. Maintainer rules: commit language updated; new sections go at the end, and renumbering means fixing every cross-file reference |
+| v2.9 | 2026-12-21 | Project skills: a project's own skills live in `docs/agent-skills/project-<name>/SKILL.md` (committed with the project); install copies them into `.agents/skills/` and every adapter's skills folder with a "generated copy" note after the frontmatter, stops on a pack skill's name, warns on a missing `project-` prefix and skips entries without `SKILL.md`; the stale-skill warning now covers both sources. `AGENTS.md`: Section 6 separates pack skills (edit in the pack) from project skills (edit the source, re-run install, list with source path) and says what goes in Section 2 vs a project skill; Section 2 is the only place to relax a pack rule (skill, section, reason; Hard Rules never; the agent never proposes relaxing `danger-zone`, `testing` Section 12 or `security-guidelines`); changing agent rules (`AGENTS.md`, project skills) is Red. New `templates/project-skill.md`; README section "Extending the pack in a project" |

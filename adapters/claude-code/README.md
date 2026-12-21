@@ -4,7 +4,7 @@
 
 | `install.txt` action | Result in the project | Why |
 |:---|:---|:---|
-| `skills .claude/skills` | `.claude/skills/<name>/`, a copy of `.agents/skills/` | Claude Code loads skills only from `.claude/skills/` and never reads `.agents/` |
+| `skills .claude/skills` | `.claude/skills/<name>/`, a copy of `.agents/skills/` (pack skills and the project skills from `docs/agent-skills/`) | Claude Code loads skills only from `.claude/skills/` and never reads `.agents/` |
 | `file CLAUDE.md` | `CLAUDE.md` containing `@AGENTS.md` (only if missing) | Claude Code reads `AGENTS.md` by itself only when no `CLAUDE.md` / `CLAUDE.local.md` exists in the folder or above it; the one-line import makes loading reliable either way |
 | `require-line CLAUDE.md @AGENTS.md` | Warning if the project's `CLAUDE.md` lacks that line | Without it Claude Code skips the shared rules |
 | `rules settings.json` | `.claude/settings.json` (only if missing); otherwise a list of template rules the project's file lacks | Hard enforcement — see below |

@@ -6,9 +6,12 @@
 #                      templates/glossary.md -> docs/glossary.md (only when missing)
 #   Adapters:          adapters/<tool>/install.txt adds what one AI tool needs. Every
 #                      adapter is applied unless --tools names a subset.
-#   Skill folders belong to the pack: same-name skills are replaced, and project skills
-#   that are not in the pack are listed, never deleted. The project's own files (AGENTS.md,
-#   glossary, adapter rules files) are never edited. Install reports when they are behind:
+#   Project skills:    docs/agent-skills/<name>/SKILL.md (committed with the project) is
+#                      copied to every skills folder with a "generated copy" note; a name
+#                      that clashes with a pack skill stops the install.
+#   Installed skill folders are copies: same-name skills are replaced, and folders that are
+#   in neither the pack nor docs/agent-skills are listed, never deleted. The project's own
+#   files (AGENTS.md, glossary, docs/agent-skills, adapter rules files) are never edited. Install reports when they are behind:
 #   a pack-template version mismatch in AGENTS.md, template rules missing from an
 #   adapter's rules file, and a missing required line.
 #
@@ -58,6 +61,78 @@ for t in "${requested[@]}"; do
   esac
 done
 
+# Project skills: docs/agent-skills/<name>/SKILL.md is the source (committed with the
+# project); install copies them next to the pack skills and never edits the source.
+project_skill_dir="docs/agent-skills"
+project_skills=()
+if [ -d "$target/$project_skill_dir" ]; then
+  for item in "$target/$project_skill_dir"/* "$target/$project_skill_dir"/.[!.]*; do
+    [ -e "$item" ] || continue
+    name="$(basename "$item")"
+    if [ ! -d "$item" ]; then
+      echo "WARNING: $project_skill_dir/$name is not a skill folder; skipped." >&2
+      continue
+    fi
+    if [ ! -f "$item/SKILL.md" ]; then
+      echo "WARNING: $project_skill_dir/$name has no SKILL.md; skipped." >&2
+      continue
+    fi
+    if [ -d "$pack/skills/$name" ]; then
+      echo "$project_skill_dir/$name has the same name as a pack skill. Rename it (project skills start with 'project-')." >&2
+      exit 1
+    fi
+    case "$name" in
+      project-*) ;;
+      *) echo "WARNING: $project_skill_dir/$name does not start with 'project-'. Rename it so it can never clash with a pack skill." >&2 ;;
+    esac
+    project_skills+=("$name")
+  done
+fi
+
+# Marks an installed project skill as a copy, right after its frontmatter
+# Plain bash read, not awk: some awk builds on Windows drop the \r of CRLF lines
+add_copy_note() {  # $1 = installed SKILL.md, $2 = skill name
+  local tmp="$1.tmp" line bare eol cr n=0 first=1 bad=0 done=0
+  local note="<!-- Generated copy. Edit $project_skill_dir/$2/SKILL.md and re-run install. -->"
+  while :; do
+    if IFS= read -r line; then eol=$'\n'; elif [ -n "$line" ]; then eol=''; else break; fi
+    bare="${line%$'\r'}"
+    if [ "$first" = 1 ]; then
+      bare="${bare#$'\xef\xbb\xbf'}"
+      [[ "$bare" =~ ^---[[:blank:]]*$ ]] || bad=1
+      first=0
+    fi
+    printf '%s%s' "$line" "$eol"
+    if [ "$bad" = 0 ] && [ "$done" = 0 ] && [[ "$bare" =~ ^---[[:blank:]]*$ ]]; then
+      n=$((n + 1))
+      if [ "$n" = 2 ]; then
+        cr=''; [ "$line" = "$bare" ] || cr=$'\r'
+        [ -n "$eol" ] || printf '\n'  # closing --- at the end of the file: finish its line
+        printf '%s%s\n' "$note" "$cr"
+        done=1
+      fi
+    fi
+  done < "$1" > "$tmp"
+  if [ "$done" = 1 ]; then
+    mv "$tmp" "$1"
+  else
+    rm -f "$tmp"
+    # Warn once, not once per skills folder
+    case " $no_frontmatter " in
+      *" $2 "*) ;;
+      *) echo "WARNING: $project_skill_dir/$2/SKILL.md has no frontmatter (name, description); copied without the copy note." >&2
+         no_frontmatter="$no_frontmatter $2" ;;
+    esac
+  fi
+}
+no_frontmatter=""
+
+is_project_skill() {  # $1 = name
+  local p
+  for p in ${project_skills[@]+"${project_skills[@]}"}; do [ "$p" = "$1" ] && return 0; done
+  return 1
+}
+
 install_skills() {  # $1 = destination dir relative to target
   local root="$target/$1" count=0 skill name
   mkdir -p "$root"
@@ -67,12 +142,17 @@ install_skills() {  # $1 = destination dir relative to target
     cp -R "$skill" "$root/$name"
     count=$((count + 1))
   done
-  echo "skills  -> $1 ($count skills)"
-  # Skills the pack no longer has (removed or renamed) stay behind: list them, never delete
+  for name in ${project_skills[@]+"${project_skills[@]}"}; do
+    rm -rf "${root:?}/$name"
+    cp -R "$target/$project_skill_dir/$name" "$root/$name"
+    add_copy_note "$root/$name/SKILL.md" "$name"
+  done
+  echo "skills  -> $1 ($count pack, ${#project_skills[@]} project)"
+  # Skills that are gone from the pack and from docs/agent-skills stay behind: list them, never delete
   for skill in "$root"/*/; do
     [ -d "$skill" ] || continue
     name="$(basename "$skill")"
-    [ -d "$pack/skills/$name" ] || echo "WARNING: $1/$name is not in the pack (removed, renamed, or the project's own skill). Delete it by hand if it came from the pack." >&2
+    [ -d "$pack/skills/$name" ] || is_project_skill "$name" || echo "WARNING: $1/$name is not in the pack or $project_skill_dir (removed, renamed, or added by hand). Delete it by hand, or move a project skill to $project_skill_dir." >&2
   done
 }
 

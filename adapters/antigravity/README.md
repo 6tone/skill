@@ -2,7 +2,7 @@
 
 ## What install adds
 
-Nothing beyond the core install. Antigravity reads `AGENTS.md` and `.agents/skills/<name>/SKILL.md` natively, and never reads `.claude/`. Its `install.txt` only prints a reminder about the terminal policy.
+Nothing beyond the core install. Antigravity reads `AGENTS.md` and `.agents/skills/<name>/SKILL.md` natively (pack skills and the project skills install copies from `docs/agent-skills/`), and never reads `.claude/`. Its `install.txt` only prints a reminder about the terminal policy.
 
 ## Limits
 

@@ -4,7 +4,7 @@
 > Keep this file short (target < 150 lines, hard limit 24KB): anything needed only for some tasks belongs in a skill.
 > This file is owned by the project. Re-running the skill pack's install never overwrites it.
 
-<!-- pack-template: v2.8 — install warns when this differs from the pack's template. After merging a newer template by hand, update the version here. -->
+<!-- pack-template: v2.9 — install warns when this differs from the pack's template. After merging a newer template by hand, update the version here. -->
 
 ---
 
@@ -47,6 +47,8 @@
 
 [Domain rules every task must respect, e.g. time zone, money representation, invariants, auth token mode (`architecture` skill 3-B-2), deploy version mode — one release or separate frontend team (`architecture` skill 3-C). Delete this placeholder when filled.]
 
+**Relaxing a pack rule**: only in this section, never in a project skill alone — name the skill, its section and the reason. Hard Rules (Section 4) and the `danger-zone` sections that restate them are never relaxed. The agent never proposes relaxing `danger-zone`, `testing` Section 12 or `security-guidelines`; only the user may. Without such a line, the stricter rule applies.
+
 **Network hosts** (Hard Rules 5 and 7). Write `None` where the project has none.
 
 - **Test endpoints** — the agent may send test requests here without notice. Local, dev or staging only, never production: [base URLs, e.g. `http://localhost:3000`, `https://staging.example.com/api`]
@@ -64,7 +66,7 @@
 | 🟡 Yellow | Business logic (`services/`, `routes/`), API endpoints, DB query logic | Proceed, then present a change summary with key diffs before moving on |
 | 🟢 Green | UI/CSS, typos, non-side-effect logs, docs and comments | Proceed, report in one sentence |
 
-- **Unlisted changes** default to 🟡 Yellow. Anything that affects money calculations or payment confirmation, access permissions, the handling of secrets, or has irreversible effects is 🔴 Red.
+- **Unlisted changes** default to 🟡 Yellow. Anything that affects money calculations or payment confirmation, access permissions, the handling of secrets, or has irreversible effects is 🔴 Red. So is adding, changing, moving or deleting agent rules: this file and project skills (Section 6).
 - **Approval keywords** — Chinese: 同意, 施作, 開始, 動工, 好, 確認, 執行, 可以, 照做, 去做. English: OK, Approved, Yes, go, go ahead, proceed, do it, run it, execute, let's do it.
 - A keyword approves only the plan or action just proposed. A reply that adds a condition or asks a question ("好，那 X 呢？", "OK, but…") is **not** approval.
 - Agreeing with a finding ("對，這是問題", "good point") is **not** approval to fix it.
@@ -103,7 +105,8 @@ Details and command tables: the `danger-zone` skill.
 ## 6. Skills (Load on Demand)
 
 Installed by the shared skill pack into `.agents/skills/<name>/SKILL.md` (tools with their own skills folder get a copy there too). If your tool does not load skills by itself, open the matching `SKILL.md` before starting the task.
-**Do not edit them in this project**: change the pack and re-run its install script.
+**Pack skills: do not edit them in this project** — change the pack and re-run its install script.
+**Project skills** (`project-*`): the source is `docs/agent-skills/<name>/SKILL.md` — edit only there, then re-run install (the skills folders hold copies). List each below with its source path. A rule every task needs, in 1–2 lines, goes in Section 2; a rule only some tasks need, or one with steps, states or checklists, goes in a project skill.
 
 | Skill | Use when |
 |:---|:---|
@@ -117,5 +120,6 @@ Installed by the shared skill pack into `.agents/skills/<name>/SKILL.md` (tools 
 | `create-pull-request` | The user asks to push or open a PR |
 | `ci-fix` | A CI pipeline is failing |
 | `web-performance-audit` | Page speed, Lighthouse, bundle size |
+| `[project-name]` (`docs/agent-skills/[project-name]/SKILL.md`) | [When to use. One row per project skill; delete this row if there are none] |
 
 Unfamiliar domain term or naming a new concept → read `docs/glossary.md` first. If it still holds `[...]` placeholders or the "Example (delete after filling in)" rows, do not rely on it — ask the user.
