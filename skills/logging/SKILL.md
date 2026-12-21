@@ -104,8 +104,9 @@ function maskToken(token) {
 }
 
 function maskEmail(email) {
-  const [local, domain] = email.split('@');
-  return `${local[0]}***@${domain}`;
+  const at = typeof email === 'string' ? email.lastIndexOf('@') : -1;
+  if (at < 1) return '[REDACTED]'; // empty, not a string, no "@" or nothing before it: never throw while logging
+  return `${email[0]}***${email.slice(at)}`;
 }
 
 // ✅ Correct: Log only non-sensitive identifiers
@@ -145,7 +146,7 @@ All API error responses must use a **consistent error envelope** with a project-
 | `AUTH` | `AUTH_TOKEN_EXPIRED`, `AUTH_INVALID_CREDENTIALS`, `AUTH_SESSION_KICKED` |
 | `ORDER` | `ORDER_INSUFFICIENT_BALANCE`, `ORDER_ITEM_OUT_OF_STOCK`, `ORDER_DUPLICATE` |
 | `USER` | `USER_NOT_FOUND`, `USER_ALREADY_EXISTS` |
-| `SYSTEM` | `SYSTEM_DB_UNAVAILABLE`, `SYSTEM_UPSTREAM_TIMEOUT`, `SYSTEM_UPSTREAM_ERROR` |
+| `SYSTEM` | `SYSTEM_DB_UNAVAILABLE`, `SYSTEM_UPSTREAM_TIMEOUT`, `SYSTEM_UPSTREAM_ERROR`, `SYSTEM_UPSTREAM_FORBIDDEN` |
 
 ### HTTP Status Code Mapping
 
