@@ -84,6 +84,8 @@ if (/_test$/.test(url.pathname)) url.pathname += `_${process.env.JEST_WORKER_ID}
 process.env.DB_URI = url.toString();
 ```
 
+> Multi-host URIs (a replica set, `mongodb://h1:27017,h2:27017/myapp_test`) are not valid URLs: `new URL()` here and in `setup.js` stops with "Invalid URL" — safe, but unhelpful. Use a `mongodb+srv://` URI for tests, or read and change the database name with a regex on the path instead of `new URL()`.
+
 > Why here and not only in `beforeAll`: depending on the Jest version, tests may still run after a `beforeAll` hook throws, and a write or `deleteMany` in them would hit the wrong database. `setup.js` keeps its own checks as a second line of defence.
 
 > Vitest: use `process.env.VITEST_POOL_ID` instead of `JEST_WORKER_ID`. pytest-xdist: `PYTEST_XDIST_WORKER` (`gw0`, `gw1`, …).
