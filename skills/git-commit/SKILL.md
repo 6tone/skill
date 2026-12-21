@@ -1,6 +1,6 @@
 ---
 name: git-commit
-description: Generate a Commitizen-style commit message from staged changes and run git commit after the user confirms. Use only when the user explicitly asks to commit ("commit", "提交", "打包", "save progress to git") — not for "done", "save" or "wrap up" on their own.
+description: Generate a Commitizen-style commit message from staged changes and run git commit after the user confirms. Use only when the user explicitly asks to commit ("commit", "提交", "save progress to git") — not for "done", "save" or "wrap up" on their own.
 ---
 
 # Git Commit — Version Control Commit Style
@@ -12,7 +12,9 @@ description: Generate a Commitizen-style commit message from staged changes and 
 **Wait for explicit intent before starting; executing any git commands autonomously is strictly prohibited.**
 
 Trigger expressions (commit intent is explicit):
-"commit", "commit please", "提交", "打包", "幫我 commit", "save progress to git"
+"commit", "commit please", "提交", "幫我 commit", "save progress to git"
+
+"打包" is not a trigger: it usually means build or bundle.
 
 **Not triggers on their own**: "done", "save", "wrap up", "that's it for now", "current progress". These usually mean the task is finished, not that a commit is wanted. At most, ask once: "要 commit 嗎？" — and do nothing until the user answers.
 
@@ -61,12 +63,8 @@ Trigger expressions (commit intent is explicit):
 
 ### Subject Language Rules
 
-| Nature of Changes | Language | Example |
-|:---|:---|:---|
-| Functional changes (user-facing behavior) | **Traditional Chinese** | `新增共用元件 dialog` |
-| Technical / Code naming (internal refactor, rename) | **English** | `update import paths for OAuthConfig` |
-| Mixed changes | Use Chinese if a user-facing behavior changed; use English if purely internal/technical | — |
-
+- Write every subject in **Traditional Chinese**, for every type (`feat`, `fix`, `refactor`, `chore`, `docs`).
+- Keep code identifiers as they are — function, file, package and variable names are not translated, so they stay searchable: `新增共用元件 dialog`, `將 OAuthConfig 的 import 路徑改為絕對路徑`.
 - Begin directly with a verb; do not end the subject with a period.
 
 ---

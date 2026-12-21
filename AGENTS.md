@@ -4,7 +4,7 @@ This repo **is** the shared skill pack. It is not a project that installs it: ev
 
 ## Rules while editing the pack
 
-- **Git**: never `git add`, `git commit`, `git push` without an explicit instruction. Commit messages follow the `git-commit` skill (Commitizen, Traditional Chinese subject for behaviour changes, no AI trailers). Unrelated changes go in separate commits.
+- **Git**: never `git add`, `git commit`, `git push` without an explicit instruction. Commit messages follow the `git-commit` skill (Commitizen, Traditional Chinese subject for every type, no AI trailers). Unrelated changes go in separate commits.
 - **Real IP**: the machine-wide rule (`templates/machine-rules.md`) applies here too — before contacting a restricted or unknown site from this machine, tell the user and wait for their go-ahead.
 - **Tool- and model-agnostic**: `skills/` and `templates/` name no AI tool or model and rely on no tool-only feature. Say "the agent", "web-fetch tools", "the tool's plan feature". Anything tool-specific — install paths, entry files, permission configs, user-level rule locations — lives in `adapters/<tool>/`. A tool name may appear elsewhere only as a neutral example in a list.
 - **Skill format**: one folder per skill, `skills/<name>/SKILL.md`, frontmatter `name` equal to the folder name and a specific `description` (it is the trigger).

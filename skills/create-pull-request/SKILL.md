@@ -77,7 +77,7 @@ Follow the same Commitizen convention as the `git-commit` skill:
 | `chore` | Dependency update, config change |
 | `docs` | Documentation only |
 
-**Subject language**: Traditional Chinese for functional changes, English for technical naming.
+**Subject language**: same as commit subjects — the `git-commit` skill, Section 3 (Subject Language Rules).
 
 **Examples:**
 ```
