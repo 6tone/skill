@@ -26,7 +26,7 @@ What are you testing?
 │   └─ → E2E Test (Playwright or supertest chain)
 │
 └─ A simple CRUD proxy pass-through?
-    └─ → Skip. Write 1 happy-path integration test only.
+    └─ → Minimal. Write 1 happy-path integration test only.
          Over-testing proxies wastes maintenance budget.
 ```
 
@@ -333,7 +333,7 @@ nock.emitter.on('no match', (req) => console.log('No match:', req.method, req.pa
 | `Nock: Disallowed net connect` | Request not mocked | Add a nock mock for that host/path |
 | `Nock: No match for request` | Mock URL mismatch | Compare the `no match` log with the nock path |
 | `Refusing to run tests against non-test database` | `.env.test` missing or wrong DB | Point `DB_URI` in `.env.test` at a `*_test` database |
-| Flaky tests (pass sometimes) | Shared state between tests | Add `afterEach(() => jest.restoreAllMocks())` |
+| Flaky tests (pass sometimes) | Shared state between tests | Restore mocks in `afterEach` (`jest.restoreAllMocks()`, `nock.cleanAll()`, `jest.useRealTimers()`); clear the test DB collections and any in-memory cache each test writes to |
 | `Cannot read properties of undefined` | Mock not returning correct shape | Verify `.mockResolvedValue(...)` return shape |
 
 ---
@@ -432,3 +432,4 @@ Each category gets tests or a one-line `N/A: <reason>` (e.g. a CRUD proxy, Secti
 - [ ] Every new test has an exact assertion; every case category is tested or marked N/A with a reason
 - [ ] New tests follow Sections 4, 7 and 11, and reuse existing setup / helpers instead of duplicating them
 - [ ] Anything not run or not covered is stated as unverified
+- [ ] If behaviour changed and the project has a `project-verify` skill, it was followed and its evidence is shown — passing tests do not replace it (`AGENTS.md`, Validation)
