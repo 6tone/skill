@@ -25,6 +25,17 @@ Rules in `AGENTS.md` are requests; permission rules are enforced by Claude Code 
 - The `deny` on remote shells only stops the agent; your own terminal is not affected.
 - `npx` is not in the file on purpose: running an installed package (`npx jest`) needs no approval, and a rule cannot tell installed from not installed. The text rule in `AGENTS.md` Rule 2 covers it.
 
+### Database connectors (MCP)
+
+The template has no rules for MCP tools: their names differ per project, and the `Bash` / `PowerShell` rules do not apply to them. For a database server:
+
+1. Give it credentials that reach dev / test only. This is the real protection; a permission rule cannot see which environment a call goes to.
+2. If the server has separate read and write tools, add the destructive ones to the project's `ask` list by full name, `mcp__<server>__<tool>` (e.g. `"mcp__orders-db-dev__drop_table"`). `mcp__<server>__*` covers every tool of a server.
+3. If one tool runs any SQL, a settings rule cannot separate `SELECT` from `DROP`: rules in settings files match the tool name only, and an `mcp__` rule with parentheses is skipped. Either ask for every call, or rely on the database account's privileges (no `DROP` / `TRUNCATE`).
+4. A production server should not be configured at all. If one has to exist, put `mcp__<server>__*` in `deny`.
+
+Checked against the permission docs on 2026-12-22.
+
 ### How the rules match
 
 Checked against the [Claude Code permission docs](https://code.claude.com/docs/en/permissions) on 2026-11-26:
