@@ -211,6 +211,7 @@ ai-skill-pack/
 ├── README.md
 ├── install.ps1 / install.sh      ← core install + adapters
 ├── .githooks/commit-msg          ← checks this repo's commit messages (not installed)
+├── scripts/check.sh              ← checks the pack itself (not installed)
 ├── skills/
 │   └── <skill-name>/SKILL.md     ← name in frontmatter must match the folder name
 ├── templates/                    ← tool-neutral
@@ -230,6 +231,17 @@ The commit hook is for maintaining the pack and is off in a new clone. Turn it o
 
 ```bash
 git config core.hooksPath .githooks
+```
+
+Before committing a change to the pack, check it from the repo root. It only reads the repo and lists every problem it finds:
+
+```bash
+sh scripts/check.sh
+```
+
+```powershell
+# Windows PowerShell: use the sh that comes with Git
+& "C:\Program Files\Git\bin\sh.exe" scripts/check.sh
 ```
 
 ---
