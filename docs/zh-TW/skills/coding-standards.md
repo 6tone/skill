@@ -1,6 +1,6 @@
 # Coding — 程式碼標準
 
-> 📖 **中文閱讀版，不是規則正本。** 正本：[skills/coding-standards/SKILL.md](../../../skills/coding-standards/SKILL.md)，翻譯自 commit `0d08ee1`。兩者不一致時以英文版為準。
+> 📖 **中文閱讀版，不是規則正本。** 正本：[skills/coding-standards/SKILL.md](../../../skills/coding-standards/SKILL.md)，翻譯自 commit `2ec5e81`。兩者不一致時以英文版為準。
 > 標有「💡 為什麼」的段落是閱讀時的補充說明，英文版沒有，也不是規則。
 
 **觸發說明（frontmatter `description`）**：為任何語言套用程式碼慣例、命名規則、錯誤處理模式和品質標準。程式碼範例使用 JavaScript/React；規則（分層、SRP、語意化狀態、命名、錯誤格式）同樣適用於 Python、Go 和其他語言，語法請依 AGENTS.md 的技術棧調整。使用時機：撰寫新函式、重構現有程式碼、新增 API 端點、處理非同步操作、檢查命名一致性，或在加入抑制 lint、型別或覆蓋率檢查的註解之前。
@@ -66,7 +66,7 @@ const isRefunded = order.status === 'REFUNDED';
 if (isCompleted) { /* ... */ }
 ```
 
-**規則**：未來新增狀態（例如 `PARTIAL_REFUND`）時，不應破壞現有的條件邏輯。
+**規則**：未來新增狀態（例如 `PARTIALLY_REFUNDED`）時，不應破壞現有的條件邏輯。
 
 > 💡 為什麼：`delta > 0` 今天可能剛好等於「已完成」，但之後加入部分退款或調整金額，意思就變了，而程式不會報錯。
 

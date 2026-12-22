@@ -1,6 +1,6 @@
 # Git Commit — 版本控制 Commit 風格
 
-> 📖 **中文閱讀版，不是規則正本。** 正本：[skills/git-commit/SKILL.md](../../../skills/git-commit/SKILL.md)，翻譯自 commit `0d08ee1`。兩者不一致時以英文版為準。
+> 📖 **中文閱讀版，不是規則正本。** 正本：[skills/git-commit/SKILL.md](../../../skills/git-commit/SKILL.md)，翻譯自 commit `2ec5e81`。兩者不一致時以英文版為準。
 > 標有「💡 為什麼」的段落是閱讀時的補充說明，英文版沒有，也不是規則。
 
 **觸發說明（frontmatter `description`）**：依已暫存的變更產生 Commitizen 風格的 commit 訊息，並在使用者確認後執行 git commit。只在使用者明確要求 commit 時使用（「commit」、「提交」、「save progress to git」）；單獨說「done」、「save」或「wrap up」時不使用。
@@ -54,7 +54,7 @@
 | `feat` | 新功能、頁面、API 串接、UI 元件、環境變數範本 |
 | `fix` | 修正 bug、調整視覺樣式、修正邏輯 |
 | `refactor` | 重構元件、移除無用程式碼 |
-| `chore` | 更新相依套件、不改變行為的程式碼格式化和 lint 修正、`.env` 檔維護、重新命名腳本 |
+| `chore` | 更新相依套件、不改變行為的程式碼格式化和 lint 修正、`.env.example` 維護、重新命名腳本 |
 | `docs` | 更新 README、API 文件、環境變數說明 |
 
 ### Scope 規則
