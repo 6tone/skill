@@ -1,13 +1,13 @@
 ---
 name: danger-zone
-description: Restrict AI terminal, file system, git, database, and outbound network operations to prevent irreversible damage and real-IP exposure. Use when the AI is about to execute any package management command, file deletion, git operation, database write in production environments, or a local request (curl, ssh, web fetch, browser, script) to an external site.
+description: Restrict AI terminal, file system, git, database, and outbound network operations to prevent irreversible damage and real-IP exposure. Use when the AI is about to execute any package management command, file deletion, git operation, any connection to a production database or one whose environment is unclear, destructive database statement, or a local request (curl, ssh, web fetch, browser, script) to an external site.
 ---
 
 # Danger Zone — Restricted Operations
 
 This document restricts the AI agent's terminal and system-level behaviors to prevent irreversible damage.
 
-> **AGENTS.md missing or unfilled** (no file, or its Section 2 still holds `[...]` placeholders): no host counts as a test endpoint or a known target — notify before every request that leaves this machine (6.2), except localhost and the reputable companies listed in 6.2. Schema changes, new top-level directories and docker / CI config changes need approval, as in the Red zone. Tell the user once that `AGENTS.md` is missing or unfilled.
+> **AGENTS.md missing or unfilled** (no file, or its Section 2 still holds `[...]` placeholders): no host counts as a test endpoint or a known target, and no database connection counts as dev / test until the user confirms it — notify before every request that leaves this machine (6.2), except localhost and the reputable companies listed in 6.2. Schema changes, new top-level directories and docker / CI config changes need approval, as in the Red zone. Tell the user once that `AGENTS.md` is missing or unfilled.
 
 ---
 
@@ -71,8 +71,11 @@ The following read-only git commands may be executed autonomously without user a
 
 ## 4. Database Operation Restrictions
 
-- Never connect to the **production database**, with any tool: terminal clients, scripts, database GUIs or connectors (`AGENTS.md` Rule 5). When something has to run there, write the statement for the user to run.
-- On any other database, ask before a statement that destroys data or structure, naming the database and what is lost — e.g. `DROP TABLE` / `DROP DATABASE`, `TRUNCATE`, `DELETE` / `UPDATE` without a `WHERE`, `db.dropDatabase()`, `db.collection.deleteMany({})`, batch delete / overwrite scripts. Exception: test setup and teardown on a database whose name passes the `_test` guard (`testing` skill, Section 2c).
+- Never connect to the **production database**, with any tool: terminal clients, scripts, database GUIs or connectors (`AGENTS.md` Rule 5). Reads are included. When something has to run there, write the statement for the user to run and share the result.
+- **Which environment is it?** Dev / test means a database listed in `AGENTS.md` Section 2, or one that runs on this machine for the project (e.g. its docker service or `*_test` database — not a tunnel or port-forward to a remote one). A connector tool may just be called `query`: check which connection it uses before the first call. Not listed, or unclear → treat it as production, do not connect, and ask the user.
+- **Dev / test databases**: read without notice. Write what the task needs without asking, then report which tables or collections changed, how many rows, and how to undo it. Do not touch data the task does not need.
+- **Connectors** (e.g. MCP servers): the credentials should be able to reach dev / test only. If a connector can also reach production, tell the user and do not use it. One that runs commands on a server is a remote shell (6.3), not a database connection.
+- On a dev / test database, ask before a statement that destroys data or structure, naming the database and what is lost — e.g. `DROP TABLE` / `DROP DATABASE`, `TRUNCATE`, `DELETE` / `UPDATE` without a `WHERE`, `db.dropDatabase()`, `db.collection.deleteMany({})`, batch delete / overwrite scripts. Exception: test setup and teardown on a database whose name passes the `_test` guard (`testing` skill, Section 2c).
 
 ---
 
@@ -109,6 +112,7 @@ Every request the AI starts from the **user's computer** is seen by the destinat
 |:---|:---|
 | Websites and content run by reputable companies themselves: e.g. GitHub, Google, AWS, Cloudflare, npm registry, PyPI, Microsoft, OpenAI, Anthropic, MDN, official docs | ✅ No notice |
 | Test endpoints listed in `AGENTS.md` Section 2 (local, dev or staging — never production) | ✅ No notice, test requests only |
+| Dev / test databases listed in `AGENTS.md` Section 2 | ✅ No notice; what may be run there: Section 4 |
 | Sites sensitive or illegal in Taiwan: gambling, adult, piracy, unlicensed finance / crypto platforms | 🔔 Notify and wait |
 | Sites that block or restrict Taiwan IPs (geo-restricted services) | 🔔 Notify and wait |
 | Network targets listed in `AGENTS.md` Section 2: crawl targets and their origin IPs, the project's public domains | 🔔 Notify and wait, even if the site looks legitimate. The project's own production stays off-limits even then (6.1) |

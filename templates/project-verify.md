@@ -32,7 +32,7 @@ If a step fails, stop and report its output. Do not change configuration or `.en
 
 ## 2. Test Data
 
-- Before writing anything, confirm the database is local or a test one: [how, e.g. the name ends in `_test` or `_dev`].
+- Before writing anything, confirm the database is dev / test (`danger-zone` skill, Section 4): [how, e.g. the name ends in `_test` or `_dev`].
 - Create data: [e.g. `npm run seed:dev` — one test user and three orders]
 - Test account: [the variable names that hold it, never the values]
 

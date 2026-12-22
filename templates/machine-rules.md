@@ -11,7 +11,7 @@ Before connecting from the user's computer (curl, wget, `Invoke-WebRequest`, web
 2. Remind them to check whether the VPN should be on — and which exit region, if you know the site needs one.
 3. Wait for their go-ahead. It covers that request only, unless the user explicitly extends it.
 
-- **No notice needed** for websites and content run by reputable companies themselves (e.g. GitHub, Google, AWS, Cloudflare, npm, PyPI, Microsoft, OpenAI, Anthropic) and for the test endpoints listed in the project's `AGENTS.md` (local, dev or staging — never production).
+- **No notice needed** for websites and content run by reputable companies themselves (e.g. GitHub, Google, AWS, Cloudflare, npm, PyPI, Microsoft, OpenAI, Anthropic) and for the test endpoints and dev / test databases listed in the project's `AGENTS.md` (local, dev or staging — never production).
 - **A third-party site is judged by who runs it, not by its host or CDN** — a small site behind Cloudflare, on AWS / S3 / Vercel, or on GitHub Pages is not exempt.
 - **When the agent runs elsewhere** (cloud session, remote host, CI), no notice is needed, but say which machine the request leaves from.
 - If the target blocks the request (403, 429, CAPTCHA, region block), stop and report. Do not retry, and do not change IP, proxy or region on your own.
