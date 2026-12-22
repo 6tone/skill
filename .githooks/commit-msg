@@ -1,0 +1,29 @@
+#!/bin/sh
+# Git 會把 commit 訊息存成檔案，檔案路徑就是 $1
+export LC_ALL=C
+title=$(head -n 1 "$1")
+
+# Git 自動產生的訊息直接放行
+case "$title" in
+  "Merge "*|"Revert "*|"fixup! "*|"squash! "*) exit 0 ;;
+esac
+
+# 檢查 1：標題格式
+if ! printf '%s\n' "$title" | grep -Eq '^(feat|fix|refactor|chore|docs)(\([^)]+\))?: .+'; then
+  echo "擋下：標題格式不對，例如 fix(install): 修正路徑錯誤"
+  exit 1
+fi
+
+# 檢查 2：標題要有中文（實際上是檢查有沒有非英文字元）
+if ! printf '%s\n' "$title" | grep -q '[^ -~]'; then
+  echo "擋下：標題要用繁體中文"
+  exit 1
+fi
+
+# 檢查 3：不能有署名
+if grep -Eiq '^Co-Authored-By:|Generated with' "$1"; then
+  echo "擋下：請移除 Co-Authored-By 或 Generated with"
+  exit 1
+fi
+
+exit 0

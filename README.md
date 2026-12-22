@@ -210,6 +210,7 @@ ai-skill-pack/
 ├── CLAUDE.md                     ← "@AGENTS.md" so Claude Code also reads those rules
 ├── README.md
 ├── install.ps1 / install.sh      ← core install + adapters
+├── .githooks/commit-msg          ← checks this repo's commit messages (not installed)
 ├── skills/
 │   └── <skill-name>/SKILL.md     ← name in frontmatter must match the folder name
 ├── templates/                    ← tool-neutral
@@ -223,6 +224,12 @@ ai-skill-pack/
         ├── README.md
         ├── install.txt           ← what install does for this tool
         └── ...                   ← files it installs (e.g. claude-code: CLAUDE.md, settings.json)
+```
+
+The commit hook is for maintaining the pack and is off in a new clone. Turn it on once per clone:
+
+```bash
+git config core.hooksPath .githooks
 ```
 
 ---

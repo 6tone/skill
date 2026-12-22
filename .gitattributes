@@ -1,3 +1,5 @@
 # Shell scripts must keep LF line endings, even in a Windows checkout:
 # bash in WSL, Linux and macOS fails on CRLF ("$'\r': command not found").
 *.sh text eol=lf
+# Git hooks have no .sh extension but are shell scripts too
+.githooks/* text eol=lf
