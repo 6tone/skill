@@ -161,12 +161,12 @@ img {
 ```js
 // Backend: Add response caching for read-heavy, non-user-specific APIs
 const TTL_MS = 60_000;
-let productsCache = { data: null, expiresAt: 0 };
+let productsCache = { products: null, expiresAt: 0 };
 
 router.get('/api/products', asyncHandler(async (req, res) => {
-  if (Date.now() < productsCache.expiresAt) return res.json(productsCache.data);
+  if (Date.now() < productsCache.expiresAt) return res.json(productsCache.products);
   const products = await ProductService.getAll();
-  productsCache = { data: products, expiresAt: Date.now() + TTL_MS };
+  productsCache = { products, expiresAt: Date.now() + TTL_MS };
   res.json(products);
 }));
 ```
@@ -202,6 +202,8 @@ npx lighthouse http://localhost:3000 --output html --output-path "${TMPDIR:-/tmp
 # Compare before vs after scores
 # Document delta for PR description
 ```
+
+PowerShell: use `"$env:TEMP\lighthouse-after.html"` as the output path.
 
 An INP fix shows up in Lighthouse only as lower TBT; confirm INP itself with field data or a timespan recording (Section 3).
 

@@ -28,10 +28,12 @@ const CreateOrderSchema = z.object({
 });
 
 router.post('/orders', asyncHandler(async (req, res) => {
-  const input = CreateOrderSchema.parse(req.body); // throws → global handler → 400
+  const input = CreateOrderSchema.parse(req.body); // throws ZodError → global handler → 400 (see below)
   res.json({ success: true, data: await OrderService.create(input) });
 }));
 ```
+
+> The global error handler must recognise the validation error. A `ZodError` has no `statusCode`, so a handler that only knows `AppError` answers `500`. Map it there: `if (err instanceof z.ZodError)` → `400` with the failing fields from `err.issues`.
 
 Business rules (stock, limits, ownership) are checked in the Service layer and fail with `422` (see the `logging` skill, Section 4).
 

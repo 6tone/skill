@@ -146,7 +146,7 @@ All API error responses must use a **consistent error envelope** with a project-
 | `AUTH` | `AUTH_TOKEN_EXPIRED`, `AUTH_INVALID_CREDENTIALS`, `AUTH_SESSION_KICKED` |
 | `ORDER` | `ORDER_INSUFFICIENT_BALANCE`, `ORDER_ITEM_OUT_OF_STOCK`, `ORDER_DUPLICATE` |
 | `USER` | `USER_NOT_FOUND`, `USER_ALREADY_EXISTS` |
-| `SYSTEM` | `SYSTEM_DB_UNAVAILABLE`, `SYSTEM_UPSTREAM_TIMEOUT`, `SYSTEM_UPSTREAM_ERROR`, `SYSTEM_UPSTREAM_FORBIDDEN` |
+| `SYSTEM` | `SYSTEM_DB_UNAVAILABLE`, `SYSTEM_UPSTREAM_TIMEOUT`, `SYSTEM_UPSTREAM_ERROR`, `SYSTEM_UPSTREAM_FORBIDDEN`, `SYSTEM_CLIENT_OUTDATED` |
 
 ### HTTP Status Code Mapping
 
@@ -221,9 +221,10 @@ const logger = pino({
   redact: {
     // Top-level and one level deep. Paths do not recurse: list deeper ones explicitly.
     paths: [
-      'password', 'token',
-      '*.password', '*.token',
-      'req.headers.authorization', 'req.headers.cookie',
+      // Only fields that are never logged. Not email, phone or card number: those are logged masked (Section 3).
+      'password', 'token', 'secret', 'apiKey',
+      '*.password', '*.token', '*.secret', '*.apiKey',
+      'req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]',
     ],
     censor: '[REDACTED]',
   },

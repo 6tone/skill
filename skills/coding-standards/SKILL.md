@@ -92,7 +92,7 @@ How the token travels depends on the project's auth mode (`architecture` skill 3
 // ✅ Frontend: one apiClient with 401 handling
 //    Header mode: the client injects `Authorization: Bearer <token>`. Cookie mode: `withCredentials: true`, no token code.
 import apiClient from '../services/apiClient';
-const data = await apiClient.get('/api/users');
+const users = await apiClient.get('/api/users');
 
 // ✅ Backend: a per-request factory, so one user's token never leaks to another
 //    Header mode: forward the incoming header. Cookie mode: read the token from the HttpOnly cookie.
@@ -179,15 +179,15 @@ const Button = ({ ...props }) => <button {...props} />; // Leaks unknown attribu
 // ✅ Correct: async function inside the effect, aborted on cleanup
 useEffect(() => {
   const controller = new AbortController();
-  async function loadData() {
+  async function loadUser() {
     try {
-      const data = await apiClient.get(`/api/users/${userId}`, { signal: controller.signal });
-      setData(data);
+      const user = await apiClient.get(`/api/users/${userId}`, { signal: controller.signal });
+      setUser(user);
     } catch (err) {
       if (!controller.signal.aborted) setError(err);
     }
   }
-  loadData();
+  loadUser();
   return () => controller.abort(); // Prevents a stale response overwriting newer state
 }, [userId]);
 

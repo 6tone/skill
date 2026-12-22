@@ -123,7 +123,7 @@ Always generate a PR body using this structure:
 2. Print proposed PR title in a fenced code block
 3. Print proposed PR body in a fenced code block
 4. Ask: "Confirm push and open PR?"
-5a. User approves → git push, then create the PR (Section 7/8) or output the title + body to paste
+5a. User approves → git push, then create the PR (Sections 7–9) or output the title + body to paste
 5b. User requests changes → Revise, reprint, ask again
 5c. User declines → Halt without pushing
 ```
