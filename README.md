@@ -19,7 +19,7 @@
 | Tool adapter (entry file, own skills folder, permission rules) | Depends on the tool — see its adapter | Depends on the tool | Project (from `adapters/<tool>/`) |
 | Machine-wide rules | The tool's user-level instructions | Every session on this machine | User (from `templates/machine-rules.md`) |
 
-- Rules written in Markdown are requests, not guarantees. Anything that must never happen also belongs in the tool's own enforcement (permission rules, terminal deny list) — each adapter README says how.
+- Rules written in Markdown are requests, not guarantees. Anything that must never happen also belongs in the tool's own enforcement (permission rules, terminal deny list) — each adapter README says how, and **What enforces each rule** below lists where every kind of rule stands.
 - Keep `AGENTS.md` short (target < 150 lines, 24KB at most): some tools truncate or follow long rule files poorly. Move task-specific material into skills.
 
 ### Adapters
@@ -91,8 +91,8 @@ Install never overwrites project files, so rule changes in `templates/` or `adap
 To see the full text differences, diff the template against the project's copy:
 
 ```bash
-git diff --no-index ~/ai-skill-pack/templates/AGENTS.md AGENTS.md
-git diff --no-index ~/ai-skill-pack/adapters/claude-code/settings.json .claude/settings.json
+git diff --no-index "$HOME/ai-skill-pack/templates/AGENTS.md" AGENTS.md
+git diff --no-index "$HOME/ai-skill-pack/adapters/claude-code/settings.json" .claude/settings.json
 ```
 
 ### Extending the pack in a project
@@ -112,10 +112,43 @@ Project skills:
 - Start from `templates/project-skill.md`. The folder name and frontmatter `name` start with `project-`.
 - `docs/agent-skills/` is the only copy to edit; commit it with the project. Install copies each skill into `.agents/skills/` and every adapter's skills folder, adding a "generated copy" note after the frontmatter. After editing, re-run install.
 - List each one in `AGENTS.md` Section 6 with its source path, so tools that do not load skills by themselves open the source. Keep its key invariants in Section 2 as well.
-- Install stops when a project skill has a pack skill's name, warns when a name lacks the `project-` prefix, and skips (with a warning) files and folders without a `SKILL.md`. It never edits `docs/agent-skills/`.
+- Install stops when a project skill has a pack skill's name, warns when a name lacks the `project-` prefix or the frontmatter `name` differs from the folder name, and skips (with a warning) files and folders without a `SKILL.md`. It never edits `docs/agent-skills/`.
 - Adding, changing, moving or deleting a project skill or an `AGENTS.md` rule is Red zone: the agent proposes it and waits for approval.
 
 A project may tighten any pack rule. Relaxing one goes **only in `AGENTS.md` Section 2** (always loaded — a project skill is not loaded for every task), naming the skill, section and reason. Hard Rules (and the `danger-zone` sections that restate them) are never relaxed; the agent never proposes relaxing `danger-zone`, `testing` Section 12 or `security-guidelines` — only the user may. Without such a line, the stricter rule applies.
+
+**Write `project-verify` first.** It is the most useful project skill: how to start the app, create test data, exercise the change and what evidence to show, so the agent can prove its own work instead of leaving that to you. Start from `templates/project-verify.md` as soon as the app runs locally. `AGENTS.md` (Validation) and `testing` Section 13 make the agent follow it before reporting a behaviour change as done.
+
+### What enforces each rule
+
+A written rule can be missed, go stale and costs context on every task. When a mistake keeps coming back, move the fix up instead of adding a sentence: a design that makes it impossible → a type, lint, hook or permission rule → a test → written rules.
+
+| Rule | Enforced by | To make it stronger |
+|:---|:---|:---|
+| No force push, `git add .` / `-A`, `git commit -a`; no reading or editing `.env`; no editing `.vscode/` or files inside `.git/`; no remote shells | Permission rules: `deny` | Branch protection on the Git host |
+| Commits, package changes, builds, deletes (`rm -r`, any `Remove-Item`), `git reset --hard`, `curl` and similar need approval | Permission rules: `ask` | — |
+| Tests never touch a real database or network | Test setup code from the `testing` skill, once the project has it | — |
+| Project skill names; projects behind the pack | Install checks and warnings | — |
+| Commit message format | Written rule | A `commit-msg` hook (e.g. commitlint) |
+| No secrets in commits | Written rule, `ask` on `git add` | `.gitignore`, a secret scanner in a pre-commit hook or CI |
+| No suppression comments, no `skip` / `only` in tests | Written rule | Lint rules in CI |
+| When to ask, trust zones for code changes, naming, assertion quality | Written rule | Needs judgement: stays written |
+
+Permission rules are those of the `claude-code` adapter; for `antigravity` the terminal deny list is set by hand, and a tool without an adapter has only the written rules. Hooks, linters and CI checks belong to the project: adding them needs approval there (packages and CI config are Red zone).
+
+### Giving the agent a task
+
+For a larger change, or a task handed to a new chat or another agent, state:
+
+| Item | Example |
+|:---|:---|
+| Goal | Customers can refund part of an order |
+| Done condition (pass / fail) | After refunding one item the order total is reduced by its price and the status is `PARTIALLY_REFUNDED` |
+| Evidence | Test output, plus the response of one real API call |
+| What you know | The logic is in `refundService.js`; the payment provider supports partial refunds |
+| Limits | No schema change; do not touch `paymentService` |
+
+Leave out the order of steps, guesses about the cause (or mark them as guesses) and vague endings such as "until it works". Small changes need none of this.
 
 ### Machine-wide rules (user level)
 
@@ -182,6 +215,7 @@ ai-skill-pack/
 │   ├── AGENTS.md                 ← always-on rules + Project Context placeholders
 │   ├── glossary.md               ← installed to docs/glossary.md
 │   ├── project-skill.md          ← starting point for a project skill (not installed)
+│   ├── project-verify.md         ← starting point for the project-verify skill (not installed)
 │   └── machine-rules.md          ← copied by hand into each tool's user-level instructions
 └── adapters/                     ← tool-specific, optional
     └── <tool>/
@@ -208,3 +242,4 @@ ai-skill-pack/
 | v2.8 | 2026-12-21 | Fixes from an outside review. testing: coverage table splits API routes with logic (happy + error path) from pure proxies (one happy path, as Section 1); `HAS_DATABASE` points to `AGENTS.md` Project Context; AAA allows Act + Assert in one statement for throw / reject checks; description sends CI-only failures to `ci-fix`. `curl \| bash` moved from danger-zone's database section and `AGENTS.md` Rule 5 to danger-zone Section 5 and Rule 2 (running unread third-party code), with `irm \| iex` added: download, show, run only after approval. danger-zone: fallback when `AGENTS.md` is missing or its Section 2 is unfilled — notify before any request leaving the machine except localhost and reputable companies; schema, top-level directory and docker / CI changes need approval. Install: an unknown option or a second target directory is an error (`install.ps1` gets `[CmdletBinding()]`); skill folders not in the pack are listed, never deleted; header says skill folders belong to the pack. git-commit: every subject in Traditional Chinese with code identifiers kept as is; "打包" is no longer a trigger; create-pull-request links to it for PR titles. Maintainer rules: commit language updated; new sections go at the end, and renumbering means fixing every cross-file reference |
 | v2.9 | 2026-12-21 | Project skills: a project's own skills live in `docs/agent-skills/project-<name>/SKILL.md` (committed with the project); install copies them into `.agents/skills/` and every adapter's skills folder with a "generated copy" note after the frontmatter, stops on a pack skill's name, warns on a missing `project-` prefix and skips entries without `SKILL.md`; the stale-skill warning now covers both sources. `AGENTS.md`: Section 6 separates pack skills (edit in the pack) from project skills (edit the source, re-run install, list with source path) and says what goes in Section 2 vs a project skill; Section 2 is the only place to relax a pack rule (skill, section, reason; Hard Rules never; the agent never proposes relaxing `danger-zone`, `testing` Section 12 or `security-guidelines`); changing agent rules (`AGENTS.md`, project skills) is Red. New `templates/project-skill.md`; README section "Extending the pack in a project" |
 | v2.10 | 2026-12-21 | Fixes from an outside review. create-pull-request: the `refactor` example subject is in Traditional Chinese like the others; `glab mr create` no longer passes `--remove-source-branch` (deleting the branch after merge is the repository's or the user's choice). security-guidelines: the SSRF example also checks that the resolved path stays under the upstream base path (`/admin` or `../admin` left `/v1/` on the same host) and passes a message to `AppError`; logging lists `SYSTEM_UPSTREAM_FORBIDDEN`. logging: `maskEmail` returns `[REDACTED]` for an empty, non-string or `@`-less value instead of throwing or printing `undefined`. testing: note that multi-host (replica set) URIs fail `new URL()` in `loadEnv.js` / `setup.js`. `bunx` listed with the other one-off runners in danger-zone Section 1 and `AGENTS.md` Rule 2; claude-code adapter asks for `pnpm build *` (Bash and PowerShell) |
+| v2.11 | 2026-12-22 | Asking and verifying. `AGENTS.md` Section 5: "Do not guess" now says when to ask (look it up first; ask when answers would change behaviour, scope or data, and always for money, permissions, deletion or business rules; otherwise state the assumption) and how (all at once, lettered options, one recommendation); its second half is now "Check inputs"; new "Done condition" and "Repeated mistakes" (fix by design, then type / lint / hook / permission rule, then test, written rules last); Validation follows the project's `project-verify` skill when it has one, else says the change was not checked in the running app. Section 6 gets a `project-verify` row. New `templates/project-verify.md`; `testing` Section 13 checks it. Install warns when a project skill's frontmatter `name` differs from its folder name. README: "What enforces each rule" and "Giving the agent a task". Fixes from an outside review — claude-code adapter denies `Edit(**/.git/**)`; the antigravity deny list matches it again and names Hard Rule 8; `install.sh` no longer reports present `deny` rules as missing when a project rule contains `]`. danger-zone: production DB ban covers every tool, destructive statements on other databases need asking (SQL examples added), deleting `node_modules` needs telling, not approval, `bun` listed. `AGENTS.md` Rule 7: give the exact command; a go-ahead covers that request only. git-commit: formatting and lint fixes are `chore`, as in ci-fix. security-guidelines: the global handler must map `ZodError` to `400`. logging: `SYSTEM_CLIENT_OUTDATED`, more fields in the Pino redact list. testing: flaky tests also need DB and cache cleanup |
