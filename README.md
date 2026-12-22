@@ -212,6 +212,8 @@ ai-skill-pack/
 ├── install.ps1 / install.sh      ← core install + adapters
 ├── .githooks/commit-msg          ← checks this repo's commit messages (not installed)
 ├── scripts/check.sh              ← checks the pack itself (not installed)
+├── scripts/check-commits.sh      ← runs the commit hook on existing commits (used by CI)
+├── .github/workflows/check.yml   ← CI: runs both scripts on every push
 ├── skills/
 │   └── <skill-name>/SKILL.md     ← name in frontmatter must match the folder name
 ├── templates/                    ← tool-neutral
@@ -243,6 +245,8 @@ sh scripts/check.sh
 # Windows PowerShell: use the sh that comes with Git
 & "C:\Program Files\Git\bin\sh.exe" scripts/check.sh
 ```
+
+CI runs the same check on every push, and runs the commit hook again on the pushed commits, because `--no-verify` skips it locally.
 
 ---
 
