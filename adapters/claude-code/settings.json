@@ -52,6 +52,7 @@
       "Edit(!**/.env.example)",
       "Edit(!**/.env.test)",
       "Edit(**/.vscode/**)",
+      "Edit(**/.git/**)",
       "Bash(ssh *)",
       "Bash(scp *)",
       "Bash(sftp *)",
