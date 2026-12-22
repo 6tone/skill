@@ -61,6 +61,22 @@ for t in "${requested[@]}"; do
   esac
 done
 
+# Prints "name=<value>" from a SKILL.md frontmatter ("name=" when the key is missing), or
+# nothing when there is no closed frontmatter. BOM, CRLF and quotes do not matter.
+frontmatter_name() {  # $1 = SKILL.md
+  LC_ALL=C awk '
+    NR == 1 { sub(/^\357\273\277/, "") }
+    { sub(/\r$/, "") }
+    NR == 1 { if ($0 !~ /^---[ \t]*$/) exit; next }
+    /^---[ \t]*$/ { closed = 1; exit }
+    !seen && /^name:/ {
+      seen = 1; v = $0
+      sub(/^name:[ \t]*/, "", v); sub(/[ \t]+$/, "", v)
+      if (v ~ /^".*"$/ || v ~ /^\047.*\047$/) v = substr(v, 2, length(v) - 2)
+    }
+    END { if (closed) print "name=" v }' "$1"
+}
+
 # Project skills: docs/agent-skills/<name>/SKILL.md is the source (committed with the
 # project); install copies them next to the pack skills and never edits the source.
 project_skill_dir="docs/agent-skills"
@@ -85,6 +101,11 @@ if [ -d "$target/$project_skill_dir" ]; then
       project-*) ;;
       *) echo "WARNING: $project_skill_dir/$name does not start with 'project-'. Rename it so it can never clash with a pack skill." >&2 ;;
     esac
+    # Without frontmatter there is nothing to compare: add_copy_note warns about that
+    fm="$(frontmatter_name "$item/SKILL.md")"
+    if [ -n "$fm" ] && [ "$fm" != "name=$name" ]; then
+      echo "WARNING: $project_skill_dir/$name/SKILL.md has frontmatter name '${fm#name=}'; it must equal the folder name '$name' or tools may not load the skill." >&2
+    fi
     project_skills+=("$name")
   done
 fi
@@ -177,8 +198,9 @@ copy_if_missing() {  # $1 = source file, $2 = destination relative to target; se
 show_missing_rules() {  # $1 = template, $2 = project file, $3 = label
   local missing="" list="" line rule hay all deny
   all="$(cat "$2")"
-  # The deny array only, whether the file is pretty-printed or on one line
-  deny="$(tr '\r\n' '  ' < "$2" | grep -o '"deny"[[:space:]]*:[[:space:]]*\[[^]]*\]' || true)"
+  # The deny array only, whether the file is pretty-printed or on one line. Strings are matched
+  # whole: a "]" inside a rule, e.g. "Edit(src/[id].ts)", does not end the array
+  deny="$(tr '\r\n' '  ' < "$2" | grep -oE '"deny"[[:space:]]*:[[:space:]]*\[([^]"]|"([^"\\]|\\.)*")*\]' || true)"
   while IFS= read -r line || [ -n "$line" ]; do
     line="${line%$'\r'}"
     case "$line" in

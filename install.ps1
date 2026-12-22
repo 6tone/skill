@@ -57,6 +57,15 @@ foreach ($tool in $Tools) {
 $skills = @(Get-ChildItem -LiteralPath (Join-Path $Pack 'skills') -Directory)
 $packNames = @($skills | ForEach-Object { $_.Name })
 
+# Returns the name in a SKILL.md frontmatter ("" when the key is missing), or $null when
+# there is no closed frontmatter. BOM, CRLF and quotes do not matter.
+function Get-FrontmatterName([string]$SkillFile) {
+  $m = [regex]::Match([IO.File]::ReadAllText($SkillFile), '\A---[ \t]*\r?\n([\s\S]*?\r?\n)?---[ \t]*(\r?\n|\r?\z)')
+  if (-not $m.Success) { return $null }
+  $n = [regex]::Match($m.Groups[1].Value, '(?m)^name:[ \t]*([^\r\n]*?)[ \t]*\r?$')
+  return ($n.Groups[1].Value -replace '^(["''])(.*)\1$', '$2')
+}
+
 # Project skills: docs/agent-skills/<name>/SKILL.md is the source (committed with the
 # project); install copies them next to the pack skills and never edits the source.
 $projectSkillDir = 'docs/agent-skills'
@@ -77,6 +86,11 @@ if (Test-Path -LiteralPath $projectRoot -PathType Container) {
     }
     if (-not $item.Name.StartsWith('project-')) {
       Write-Warning "$projectSkillDir/$($item.Name) does not start with 'project-'. Rename it so it can never clash with a pack skill."
+    }
+    # Without frontmatter there is nothing to compare: Add-CopyNote warns about that
+    $fmName = Get-FrontmatterName (Join-Path $item.FullName 'SKILL.md')
+    if ($null -ne $fmName -and $fmName -cne $item.Name) {
+      Write-Warning "$projectSkillDir/$($item.Name)/SKILL.md has frontmatter name '$fmName'; it must equal the folder name '$($item.Name)' or tools may not load the skill."
     }
     $projectSkills += $item
   }
