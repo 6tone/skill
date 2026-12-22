@@ -13,7 +13,7 @@ This document restricts the AI agent's terminal and system-level behaviors to pr
 
 ## 1. Package Management (Any Package Manager)
 
-For any package management operation — npm, pnpm, yarn, pip or any other manager — the AI **must propose a plan first and wait for explicit user approval** before executing. The npm commands below are examples; the same applies to `pnpm install` / `add` / `remove` / `update`, `yarn add` / `remove` / `upgrade`, `pip install` / `uninstall`, and one-off runners such as `pnpm dlx`, `yarn dlx`, `bunx`, `pipx run`.
+For any package management operation — npm, pnpm, yarn, pip or any other manager — the AI **must propose a plan first and wait for explicit user approval** before executing. The npm commands below are examples; the same applies to `pnpm install` / `add` / `remove` / `update`, `yarn add` / `remove` / `upgrade`, `pip install` / `uninstall`, `bun install` / `add` / `remove` / `update`, and one-off runners such as `pnpm dlx`, `yarn dlx`, `bunx`, `pipx run`.
 
 | Prohibited Autonomous Command | Reason |
 |:---|:---|
@@ -31,10 +31,10 @@ For any package management operation — npm, pnpm, yarn, pip or any other manag
 | Prohibited Operation | Platform | Alternative Approach |
 |:---|:---|:---|
 | `rm -rf [Any directory except node_modules]` | Linux / macOS / Git Bash | List target files, request confirmation, then delete |
-| `Remove-Item -Recurse -Force` | Windows PowerShell | Same as above |
+| `Remove-Item -Recurse -Force [Any directory except node_modules]` | Windows PowerShell | Same as above |
 | Editing or deleting files inside `.git/` directly, or modifying / deleting `.env` and `.vscode/` | All | Strictly Prohibited. No alternatives. Git commands are covered by Section 3. |
 
-> Deleting `node_modules` using `rm -rf` / `Remove-Item` is allowed (as it can be recreated), but still requires informing the user beforehand.
+> Deleting `node_modules` with `rm -rf` / `Remove-Item` needs no approval (it can be recreated): tell the user, then proceed. Reinstalling it afterwards does need approval (Section 1).
 
 ---
 
@@ -71,10 +71,8 @@ The following read-only git commands may be executed autonomously without user a
 
 ## 4. Database Operation Restrictions
 
-- Prohibited from using the terminal to connect directly to the **production database** and executing:
-  - `db.dropDatabase()`
-  - `db.collection.deleteMany({})`
-  - Any batch delete/overwrite scripts
+- Never connect to the **production database**, with any tool: terminal clients, scripts, database GUIs or connectors (`AGENTS.md` Rule 5). When something has to run there, write the statement for the user to run.
+- On any other database, ask before a statement that destroys data or structure, naming the database and what is lost — e.g. `DROP TABLE` / `DROP DATABASE`, `TRUNCATE`, `DELETE` / `UPDATE` without a `WHERE`, `db.dropDatabase()`, `db.collection.deleteMany({})`, batch delete / overwrite scripts. Exception: test setup and teardown on a database whose name passes the `_test` guard (`testing` skill, Section 2c).
 
 ---
 
