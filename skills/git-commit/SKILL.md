@@ -52,7 +52,7 @@ Trigger expressions (commit intent is explicit):
 | `feat` | New features, pages, API integrations, UI components, environment templates |
 | `fix` | Bug fixes, visual styling adjustments, logic corrections |
 | `refactor` | Component refactoring, dead code removal |
-| `chore` | Dependency updates, code formatting and lint fixes without behaviour changes, `.env` file maintenance, script renaming |
+| `chore` | Dependency updates, code formatting and lint fixes without behaviour changes, `.env.example` maintenance, script renaming |
 | `docs` | README updates, API documentation, environment variable guides |
 
 ### Scope Rules

@@ -66,7 +66,7 @@ const isRefunded = order.status === 'REFUNDED';
 if (isCompleted) { /* ... */ }
 ```
 
-**Rule**: Future state additions (e.g., `PARTIAL_REFUND`) should not break existing conditional logic.
+**Rule**: Future state additions (e.g., `PARTIALLY_REFUNDED`) should not break existing conditional logic.
 
 ---
 
